@@ -12,7 +12,7 @@ Create stickers from photos, text or existing packs, import image folders and ar
 
 ### Refactors
 
-- **Stay current with Flutter:** use the standalone `material_ui` package, because Flutter 3.50 deprecates the bundled Material library.
+- **Stay current with Flutter:** use the standalone `material_ui` package, because Flutter 3.50 deprecates the bundled Material library. Screen readers now announce the side navigation as tabs.
 
 ### CI & Build
 
