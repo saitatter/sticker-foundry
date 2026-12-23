@@ -134,14 +134,14 @@ def test_public_discovery_at_phone_width(page: Page):
 
 def test_settings_lists_render_and_activity_can_refresh(page: Page):
     sign_in(page)
-    page.get_by_role("button", name="Settings Tab 3 of 3", exact=True).click()
+    page.get_by_role("tab", name="Settings", exact=True).click()
     page.get_by_role("button", name=re.compile(r"^Teams ")).click()
     expect(page.get_by_role("button", name="Create team", exact=True)).to_be_visible()
     expect(page.get_by_text("Nothing here yet", exact=True)).to_be_visible()
     page.get_by_role("button", name="Account settings", exact=True).click()
     page.get_by_role("button", name="Active sessions", exact=True).click()
     expect(page.get_by_role("button", name="Revoke all sessions", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Library Tab 1 of 3", exact=True).click()
+    page.get_by_role("tab", name="Library", exact=True).click()
     page.get_by_role("button", name=re.compile("Little moments")).click()
     page.get_by_role("button", name="Activity", exact=True).click()
     page.get_by_role("button", name="Refresh activity", exact=True).click()
