@@ -351,6 +351,36 @@ void main() {
     },
   );
 
+  test('drawing strokes and decorations render onto the sticker', () async {
+    final source = img.Image(width: 64, height: 64, numChannels: 4);
+    final codec = await editorCodec(Uint8List.fromList(img.encodePng(source)));
+    final frame = (await codec.getNextFrame()).image;
+    final doc = EditDocument()
+      ..drawings.add(
+        DrawStroke(
+          [const Offset(.15, .5), const Offset(.85, .5)],
+          .12,
+          const ui.Color(0xffff0000),
+        ),
+      )
+      ..decorations.add(DecorationLayer('★', const Offset(.5, .25), .25));
+    expect(doc.transformed, isTrue);
+    final copy = doc.copy();
+    doc.drawings.first.points.add(const Offset(.9, .9));
+    doc.decorations.first.symbol = 'X';
+    expect(copy.drawings.first.points.length, 2);
+    expect(copy.decorations.first.symbol, '★');
+
+    final output = await renderEditorFrame(frame, copy, pixels: 64);
+    final bytes = await output.toByteData(format: ui.ImageByteFormat.png);
+    final pixels = img.decodePng(bytes!.buffer.asUint8List())!;
+    expect(pixels.getPixel(32, 32).r, greaterThan(220));
+    expect(pixels.getPixel(32, 32).a, greaterThan(220));
+    output.dispose();
+    frame.dispose();
+    codec.dispose();
+  });
+
   test(
     'animated effects export all selected frames with preserved timing',
     () async {

@@ -13,6 +13,23 @@ class InkStroke {
   InkStroke(this.points, this.width, this.restore);
 }
 
+class DrawStroke {
+  final List<Offset> points;
+  final double width;
+  final Color color;
+  DrawStroke(this.points, this.width, this.color);
+  DrawStroke copy() => DrawStroke([...points], width, color);
+}
+
+class DecorationLayer {
+  String symbol;
+  Offset position;
+  double size, rotation;
+  DecorationLayer(this.symbol, this.position, this.size, {this.rotation = 0});
+  DecorationLayer copy() =>
+      DecorationLayer(symbol, position, size, rotation: rotation);
+}
+
 enum TextFontStyle { bold, classic, serif, mono, italic }
 
 class TextLayer {
@@ -73,7 +90,9 @@ class EditDocument {
       cleanup = true;
   double threshold = 238, feather = 14, speckle = 24;
   List<InkStroke> strokes = [];
+  List<DrawStroke> drawings = [];
   List<TextLayer> texts = [];
+  List<DecorationLayer> decorations = [];
 
   /// Freehand outlines in canvas coordinates; everything outside them is cut away.
   List<List<Offset>> lasso = [];
@@ -106,7 +125,9 @@ class EditDocument {
     ..strokes = strokes
         .map((s) => InkStroke([...s.points], s.width, s.restore))
         .toList()
+    ..drawings = drawings.map((s) => s.copy()).toList()
     ..texts = texts.map((t) => t.copy()).toList()
+    ..decorations = decorations.map((d) => d.copy()).toList()
     ..lasso = lasso.map((loop) => [...loop]).toList();
   bool get transformed =>
       rotation != 0 ||
@@ -128,8 +149,10 @@ class EditDocument {
       outline ||
       shadow ||
       strokes.isNotEmpty ||
+      drawings.isNotEmpty ||
       lasso.isNotEmpty ||
-      texts.isNotEmpty;
+      texts.isNotEmpty ||
+      decorations.isNotEmpty;
 
   /// Adds a closed freehand outline; ignores accidental taps and tiny scribbles.
   bool addLasso(List<Offset> points) {

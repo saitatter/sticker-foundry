@@ -17,6 +17,8 @@ enum EditorTool {
   crop,
   freehand,
   text,
+  draw,
+  decorate,
   erase,
   restore,
   adjust,
@@ -79,7 +81,8 @@ class _ImageEditorState extends State<ImageEditor>
   final List<EditDocument> undo = [], redo = [];
   EditorTool tool = EditorTool.move;
   final emoji = TextEditingController(), alt = TextEditingController();
-  double brush = .05, zoom = 1, baseZoom = 1;
+  double brush = .05, drawWidth = .025, zoom = 1, baseZoom = 1;
+  Color drawColor = Colors.red;
   double baseLayerSize = .09, baseLayerRotation = 0;
   Offset baseLayerPosition = const Offset(.5, .5);
   Offset pan = Offset.zero,
@@ -87,11 +90,12 @@ class _ImageEditorState extends State<ImageEditor>
       startFocal = Offset.zero,
       startPoint = Offset.zero;
   Rect startCrop = const Rect.fromLTWH(0, 0, 1, 1);
-  int selectedText = -1, cropCorner = -1;
+  int selectedText = -1, selectedDecoration = -1, cropCorner = -1;
   List<Offset> lassoDraft = [];
   Offset? loupeCanvasPoint, loupeLocalPoint;
   bool get usesLoupe => [
     EditorTool.freehand,
+    EditorTool.draw,
     EditorTool.erase,
     EditorTool.restore,
   ].contains(tool);
@@ -534,6 +538,55 @@ class _ImageEditorState extends State<ImageEditor>
     }
   }
 
+  Future<void> pickDrawColor() async {
+    final value = await pickColor('Brush color', drawColor);
+    if (value != null && mounted) setState(() => drawColor = value);
+  }
+
+  void addDecoration(String symbol) {
+    final clean = symbol.trim();
+    if (clean.isEmpty) return;
+    change(() {
+      doc.decorations.add(DecorationLayer(clean, const Offset(.5, .5), .18));
+      selectedDecoration = doc.decorations.length - 1;
+      tool = EditorTool.decorate;
+    });
+  }
+
+  Future<void> customDecoration() async {
+    var draft = '';
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Add emoji or symbol'),
+          content: TextFormField(
+            autofocus: true,
+            maxLength: 8,
+            onChanged: (v) => setDialogState(() => draft = v),
+            decoration: const InputDecoration(labelText: 'Emoji'),
+            onFieldSubmitted: (s) {
+              if (s.trim().isNotEmpty) Navigator.pop(context, s);
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: draft.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(context, draft),
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (value != null && mounted) addDecoration(value);
+  }
+
   List<EditorTool> get tools => EditorTool.values
       .where(
         (t) =>
@@ -551,6 +604,8 @@ class _ImageEditorState extends State<ImageEditor>
     EditorTool.crop => Icons.crop,
     EditorTool.freehand => Icons.gesture,
     EditorTool.text => Icons.text_fields,
+    EditorTool.draw => Icons.brush,
+    EditorTool.decorate => Icons.emoji_emotions_outlined,
     EditorTool.erase => Icons.auto_fix_normal,
     EditorTool.restore => Icons.healing,
     EditorTool.adjust => Icons.tune,
@@ -564,6 +619,8 @@ class _ImageEditorState extends State<ImageEditor>
     EditorTool.crop => 'Crop',
     EditorTool.freehand => 'Freehand cut',
     EditorTool.text => 'Text',
+    EditorTool.draw => 'Draw',
+    EditorTool.decorate => 'Decorations',
     EditorTool.erase => 'Erase',
     EditorTool.restore => 'Restore',
     EditorTool.adjust => 'Adjust',
@@ -665,6 +722,16 @@ class _ImageEditorState extends State<ImageEditor>
                           baseLayerPosition = layer.position;
                           startPoint = point(startFocal, size);
                         }
+                        if (tool == EditorTool.decorate &&
+                            selectedDecoration >= 0 &&
+                            selectedDecoration < doc.decorations.length) {
+                          checkpoint();
+                          final layer = doc.decorations[selectedDecoration];
+                          baseLayerSize = layer.size;
+                          baseLayerRotation = layer.rotation;
+                          baseLayerPosition = layer.position;
+                          startPoint = point(startFocal, size);
+                        }
                         return;
                       }
                       startPoint = point(startFocal, size);
@@ -696,6 +763,12 @@ class _ImageEditorState extends State<ImageEditor>
                       if (tool == EditorTool.freehand) {
                         lassoDraft = [startPoint];
                       }
+                      if (tool == EditorTool.draw) {
+                        checkpoint();
+                        doc.drawings.add(
+                          DrawStroke([startPoint], drawWidth, drawColor),
+                        );
+                      }
                       if ([
                         EditorTool.erase,
                         EditorTool.restore,
@@ -708,6 +781,20 @@ class _ImageEditorState extends State<ImageEditor>
                             tool == EditorTool.restore,
                           ),
                         );
+                      }
+                      if (tool == EditorTool.decorate &&
+                          doc.decorations.isNotEmpty) {
+                        checkpoint();
+                        selectedDecoration = doc.decorations.indexWhere(
+                          (d) => (d.position - startPoint).distance < .25,
+                        );
+                        if (selectedDecoration < 0) {
+                          selectedDecoration = doc.decorations.length - 1;
+                        }
+                        final layer = doc.decorations[selectedDecoration];
+                        baseLayerSize = layer.size;
+                        baseLayerRotation = layer.rotation;
+                        baseLayerPosition = layer.position;
                       }
                       if (tool == EditorTool.text && doc.texts.isNotEmpty) {
                         checkpoint();
@@ -747,6 +834,28 @@ class _ImageEditorState extends State<ImageEditor>
                               (((degrees + 180) % 360 + 360) % 360) - 180;
                           return;
                         }
+                        if (details.pointerCount > 1 &&
+                            tool == EditorTool.decorate &&
+                            selectedDecoration >= 0 &&
+                            selectedDecoration < doc.decorations.length) {
+                          final layer = doc.decorations[selectedDecoration];
+                          final p = point(details.localFocalPoint, size);
+                          final delta = p - startPoint;
+                          layer.position = Offset(
+                            (baseLayerPosition.dx + delta.dx).clamp(0.0, 1.0),
+                            (baseLayerPosition.dy + delta.dy).clamp(0.0, 1.0),
+                          );
+                          layer.size = (baseLayerSize * details.scale).clamp(
+                            32 / 512,
+                            240 / 512,
+                          );
+                          final degrees =
+                              baseLayerRotation +
+                              details.rotation * 180 / math.pi;
+                          layer.rotation =
+                              (((degrees + 180) % 360 + 360) % 360) - 180;
+                          return;
+                        }
                         if (details.pointerCount > 1 ||
                             tool == EditorTool.move) {
                           zoom = (baseZoom * details.scale).clamp(1, 6);
@@ -767,12 +876,22 @@ class _ImageEditorState extends State<ImageEditor>
                         if (tool == EditorTool.freehand) {
                           lassoDraft.add(clamped);
                         }
+                        if (tool == EditorTool.draw &&
+                            doc.drawings.isNotEmpty) {
+                          doc.drawings.last.points.add(clamped);
+                        }
                         if ([
                               EditorTool.erase,
                               EditorTool.restore,
                             ].contains(tool) &&
                             doc.strokes.isNotEmpty) {
                           doc.strokes.last.points.add(clamped);
+                        }
+                        if (tool == EditorTool.decorate &&
+                            selectedDecoration >= 0 &&
+                            selectedDecoration < doc.decorations.length) {
+                          doc.decorations[selectedDecoration].position =
+                              clamped;
                         }
                         if (tool == EditorTool.text && selectedText >= 0) {
                           doc.texts[selectedText].position = Offset(
@@ -849,8 +968,16 @@ class _ImageEditorState extends State<ImageEditor>
                           lassoDraft,
                           compare ? null : loupeCanvasPoint,
                           loupeLocalPoint,
-                          [EditorTool.erase, EditorTool.restore].contains(tool)
+                          tool == EditorTool.draw
+                              ? drawWidth
+                              : [
+                                  EditorTool.erase,
+                                  EditorTool.restore,
+                                ].contains(tool)
                               ? brush
+                              : null,
+                          tool == EditorTool.decorate
+                              ? selectedDecoration
                               : null,
                         ),
                         child: preview == null

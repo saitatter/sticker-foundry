@@ -78,7 +78,7 @@ class MediaPainter extends CustomPainter {
   final ui.Image source;
   final EditDocument doc;
   final bool cropOverlay;
-  final int? selected;
+  final int? selected, selectedDecoration;
   final List<Offset> lassoDraft;
   MediaPainter(
     this.source,
@@ -86,6 +86,7 @@ class MediaPainter extends CustomPainter {
     this.cropOverlay,
     this.selected, [
     this.lassoDraft = const [],
+    this.selectedDecoration,
   ]);
   @override
   void paint(Canvas canvas, Size size) {
@@ -264,6 +265,61 @@ class MediaPainter extends CustomPainter {
       canvas.restore();
     }
     subject();
+    for (final stroke in doc.drawings) {
+      if (stroke.points.isEmpty) continue;
+      final path = Path()
+        ..moveTo(
+          stroke.points.first.dx * size.width,
+          stroke.points.first.dy * size.height,
+        );
+      for (final p in stroke.points.skip(1)) {
+        path.lineTo(p.dx * size.width, p.dy * size.height);
+      }
+      if (stroke.points.length == 1) {
+        path.lineTo(
+          stroke.points.first.dx * size.width + .01,
+          stroke.points.first.dy * size.height,
+        );
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = stroke.color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke.width * size.width
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+    for (var i = 0; i < doc.decorations.length; i++) {
+      final item = doc.decorations[i];
+      final position = Offset(
+        item.position.dx * size.width,
+        item.position.dy * size.height,
+      );
+      final painter = TextPainter(
+        text: TextSpan(
+          text: item.symbol,
+          style: TextStyle(fontSize: item.size * size.width, height: 1),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      canvas.save();
+      canvas.translate(position.dx, position.dy);
+      canvas.rotate(item.rotation * math.pi / 180);
+      final origin = -Offset(painter.width / 2, painter.height / 2);
+      painter.paint(canvas, origin);
+      if (selectedDecoration == i) {
+        canvas.drawRect(
+          origin & painter.size,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..color = Colors.tealAccent
+            ..strokeWidth = 1,
+        );
+      }
+      canvas.restore();
+    }
     for (var i = 0; i < doc.texts.length; i++) {
       final text = doc.texts[i],
           position = Offset(
@@ -428,6 +484,7 @@ class ViewportPainter extends CustomPainter {
   final List<Offset> lassoDraft;
   final Offset? loupePoint, loupeScreenPoint;
   final double? loupeBrush;
+  final int? selectedDecoration;
   ViewportPainter(
     this.source,
     this.doc,
@@ -440,6 +497,7 @@ class ViewportPainter extends CustomPainter {
     this.loupePoint,
     this.loupeScreenPoint,
     this.loupeBrush,
+    this.selectedDecoration,
   ]);
 
   static Offset loupeCenter(Size viewport, Offset? pointer, double radius) {
@@ -577,6 +635,7 @@ class ViewportPainter extends CustomPainter {
       crop,
       text ? selected : null,
       lassoDraft,
+      selectedDecoration,
     ).paint(canvas, Size.square(side));
     canvas.restore();
     _paintLoupe(canvas, size, side);

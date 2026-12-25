@@ -59,6 +59,7 @@ extension _EditorPanel on _ImageEditorState {
               onPressed: () => change(() {
                 doc = EditDocument();
                 selectedText = -1;
+                selectedDecoration = -1;
                 background = 'none';
                 fps = 15;
                 quality = 82;
@@ -339,6 +340,114 @@ extension _EditorPanel on _ImageEditorState {
         const Text(
           'Use Restore to bring parts back, or Erase to refine the edge.',
         ),
+      ],
+      if (tool == EditorTool.draw) ...[
+        const Text('Draw directly on the sticker. Use two fingers to zoom.'),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final c in const [
+              Colors.red,
+              Colors.amber,
+              Colors.green,
+              Colors.blue,
+              Colors.white,
+              Colors.black,
+            ])
+              IconButton(
+                tooltip:
+                    '#${c.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
+                isSelected: drawColor == c,
+                onPressed: () => rebuild(() => drawColor = c),
+                icon: Icon(
+                  drawColor == c ? Icons.check_circle : Icons.circle,
+                  color: c,
+                ),
+              ),
+            TextButton.icon(
+              onPressed: pickDrawColor,
+              icon: Icon(Icons.palette_outlined, color: drawColor),
+              label: const Text('Color'),
+            ),
+            TextButton.icon(
+              onPressed: doc.drawings.isEmpty
+                  ? null
+                  : () => change(doc.drawings.clear),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Clear'),
+            ),
+          ],
+        ),
+        slider('Brush', drawWidth * 512, 2, 48, (v) => drawWidth = v / 512),
+      ],
+      if (tool == EditorTool.decorate) ...[
+        const Text(
+          'Tap a decoration to add it. Drag to move; pinch to resize or rotate.',
+        ),
+        Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: [
+            for (final symbol in const [
+              '🕶️',
+              '👑',
+              '❤️',
+              '🔥',
+              '😂',
+              '✨',
+              '🎉',
+              '💥',
+              '💯',
+              '⭐',
+              '🧢',
+              '🎀',
+              '👀',
+              '💀',
+              '🫶',
+              '💬',
+            ])
+              ActionChip(
+                label: Text(symbol, style: const TextStyle(fontSize: 18)),
+                onPressed: () => addDecoration(symbol),
+              ),
+            ActionChip(
+              avatar: const Icon(Icons.add, size: 18),
+              label: const Text('Custom'),
+              onPressed: customDecoration,
+            ),
+          ],
+        ),
+        if (selectedDecoration >= 0 &&
+            selectedDecoration < doc.decorations.length) ...[
+          Row(
+            children: [
+              Text('Selected: ${doc.decorations[selectedDecoration].symbol}'),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Delete selected decoration',
+                onPressed: () => change(() {
+                  doc.decorations.removeAt(selectedDecoration);
+                  selectedDecoration = -1;
+                }),
+                icon: const Icon(Icons.delete_outline),
+              ),
+            ],
+          ),
+          slider(
+            'Size',
+            doc.decorations[selectedDecoration].size * 512,
+            32,
+            240,
+            (v) => doc.decorations[selectedDecoration].size = v / 512,
+          ),
+          slider(
+            'Angle',
+            doc.decorations[selectedDecoration].rotation,
+            -180,
+            180,
+            (v) => doc.decorations[selectedDecoration].rotation = v,
+          ),
+        ],
       ],
       if ([EditorTool.erase, EditorTool.restore].contains(tool)) ...[
         const Text('Paint directly on the image. Use two fingers to zoom.'),
