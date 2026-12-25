@@ -241,6 +241,31 @@ extension _PackActions on _PackScreenState {
     });
   }
 
+  Future<void> shareSticker(Json sticker, {bool share = true}) async {
+    await s.run(() async {
+      final bytes = widget.public
+          ? await s.api.request(
+              'public/packs/${pack!['id']}/stickers/${sticker['id']}/file',
+              auth: false,
+              raw: true,
+            ) as Uint8List
+          : await s.sticker(pack!, sticker);
+      if (bytes == null) {
+        throw StateError('This sticker is not available right now.');
+      }
+      final list = objects(pack!['stickers']);
+      final index = list.indexWhere((item) => item['id'] == sticker['id']);
+      final safePack = '${pack!['name'] ?? 'sticker'}'
+          .replaceAll(RegExp(r'[^\w\- ]+'), '')
+          .trim()
+          .replaceAll(RegExp(r'\s+'), '-');
+      final name = index >= 0 && safePack.isNotEmpty
+          ? '$safePack-${index + 1}.webp'
+          : '${sticker['fileName'] ?? 'sticker.webp'}';
+      await download(bytes, name, share: share, mimeType: 'image/webp');
+    });
+  }
+
   Future<void> stickerAction(String value, Json sticker) async {
     final id = sticker['id'] as String;
     switch (value) {
@@ -252,6 +277,10 @@ extension _PackActions on _PackScreenState {
         await upload(replace: id);
       case 'details':
         await metadata(sticker);
+      case 'share':
+        await shareSticker(sticker, share: true);
+      case 'save':
+        await shareSticker(sticker, share: false);
       case 'comments':
         comments(sticker);
       case 'up':

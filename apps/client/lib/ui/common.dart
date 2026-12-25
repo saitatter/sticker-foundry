@@ -219,21 +219,37 @@ Widget messages(FoundryStore s) => Column(
       ),
   ],
 );
+String mimeTypeForFile(String name) {
+  final lower = name.toLowerCase();
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.wastickers')) return 'application/octet-stream';
+  return 'application/zip';
+}
+
 Future<void> download(
   Uint8List bytes,
   String name, {
   bool share = false,
+  String? mimeType,
 }) async {
   if (share) {
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile.fromData(bytes, mimeType: 'application/zip', name: name)],
+        files: [
+          XFile.fromData(
+            bytes,
+            mimeType: mimeType ?? mimeTypeForFile(name),
+            name: name,
+          ),
+        ],
         fileNameOverrides: [name],
       ),
     );
   } else {
     await FilePicker.saveFile(
-      dialogTitle: 'Save export',
+      dialogTitle: 'Save file',
       fileName: name,
       bytes: bytes,
     );

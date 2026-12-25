@@ -132,6 +132,42 @@ void main() {
     expect(find.byKey(const ValueKey('empty-slot-3')), findsNothing);
   });
 
+  testWidgets(
+    'sticker menu exposes share and save actions for viewers and editors',
+    (tester) async {
+      final actions = <String>[];
+      for (final editable in [false, true]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: StickerGrid(
+                stickers: const [
+                  {'id': 's1', 'fileName': 'a.webp'},
+                ],
+                selected: const {},
+                editable: editable,
+                public: false,
+                image: (_) => const Icon(Icons.face),
+                open: (_) {},
+                select: (_, _) {},
+                drop: (_) async {},
+                action: (value, _) => actions.add('$editable:$value'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Sticker actions'));
+        await tester.pumpAndSettle();
+        expect(find.text('Share sticker'), findsOneWidget);
+        expect(find.text('Save image'), findsOneWidget);
+        await tester.tap(find.text('Share sticker'));
+        await tester.pumpAndSettle();
+      }
+      expect(actions, ['false:share', 'true:share']);
+    },
+  );
+
   testWidgets('cancelled image drag restores the preview without saving', (
     tester,
   ) async {

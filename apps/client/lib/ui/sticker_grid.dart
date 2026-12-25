@@ -246,6 +246,8 @@ class _StickerGridState extends State<StickerGrid> {
       const PopupMenuItem(value: 'down', child: Text('Move later')),
       const PopupMenuItem(value: 'delete', child: Text('Delete')),
     ],
+    const PopupMenuItem(value: 'share', child: Text('Share sticker')),
+    const PopupMenuItem(value: 'save', child: Text('Save image')),
     const PopupMenuItem(value: 'comments', child: Text('Comments')),
   ];
 

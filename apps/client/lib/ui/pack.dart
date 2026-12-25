@@ -232,10 +232,21 @@ class _PackScreenState extends State<PackScreen> {
             Positioned(
               top: 0,
               right: 0,
-              child: action(
-                Icons.close,
-                'Close preview',
-                () => Navigator.pop(c),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  action(
+                    Icons.share_outlined,
+                    'Share sticker',
+                    () => shareSticker(sticker, share: true),
+                  ),
+                  action(
+                    Icons.download_outlined,
+                    'Save image',
+                    () => shareSticker(sticker, share: false),
+                  ),
+                  action(Icons.close, 'Close preview', () => Navigator.pop(c)),
+                ],
               ),
             ),
           ],
