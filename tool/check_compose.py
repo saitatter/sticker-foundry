@@ -20,6 +20,7 @@ def main():
         **os.environ,
         "JWT_SECRET": "compose-validation-only-not-a-deployment-secret",
         "CORS_ORIGIN": "https://stickers.example.test",
+        "POSTGRES_PASSWORD": "compose-validation-only",
         "STICKER_FOUNDRY_VERSION": "2.0.0",
     }
     for name, overlays in VARIANTS.items():

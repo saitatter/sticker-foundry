@@ -1,4 +1,7 @@
 services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a unique POSTGRES_PASSWORD for production}
   backend:
     environment: &production
       APP_ENV: production

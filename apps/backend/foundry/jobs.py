@@ -97,6 +97,8 @@ def retry(job_id: str, user: User = Depends(current_user), db: Session = db_depe
     job = owned_job(db, user.id, job_id, lock=True)
     if job.status not in {"FAILED", "CANCELLED"}:
         fail(400, "Only failed or cancelled jobs can be retried")
+    if job.type == "email" and job.payload is None:
+        fail(400, "Request a new password reset email")
     job.status, job.progress, job.error, job.result = "QUEUED", 0, None, None
     job.run_token, job.lease_expires, job.started_at, job.completed_at = None, None, None, None
     job.dispatched_at = None

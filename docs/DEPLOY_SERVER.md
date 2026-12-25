@@ -2,7 +2,9 @@
 
 Use a new PostgreSQL database and storage for this major version. Do not attach a previous installation's database. Initialization refuses unrelated schemas without changing them. Keep existing backups independently.
 
-Copy `.env.production.example` to `.env`. Set strong distinct PostgreSQL/JWT secrets, public HTTPS URLs, explicit CORS origins and registration policy. Configure SMTP for password reset. Named volumes persist PostgreSQL, Redis and media.
+Copy `.env.production.example` to `.env`. Set strong distinct PostgreSQL/JWT secrets, public HTTPS URLs, explicit CORS origins and registration policy. Configure SMTP for password reset. Named volumes persist PostgreSQL, Redis and media. The production overlay refuses to start without `POSTGRES_PASSWORD`; a database first created with the old default keeps it until you change it inside PostgreSQL.
+
+The media worker removes finished jobs and cached export archives after a week, and expired or revoked sessions and reset links after a day. Audit entries stay until an administrator runs the cleanup.
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.production.yml up -d --build

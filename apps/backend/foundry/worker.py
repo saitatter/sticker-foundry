@@ -4,6 +4,7 @@ import os
 import smtplib
 import socket
 import threading
+import time
 from datetime import timedelta
 from email.message import EmailMessage
 from html import escape
@@ -15,6 +16,7 @@ from sqlalchemy import select, update
 
 from .config import get_settings
 from .db import after_commit, transaction
+from .maintenance import purge_expired, purge_exports
 from .models import MediaJob, now
 
 log = logging.getLogger(__name__)
@@ -47,6 +49,12 @@ def report_progress(job_id, token, percent):
             .values(progress=percent)
         )
         db.commit()
+
+
+def forget_secrets(job):
+    """A reset email carries the plain token: drop it once the job cannot run again."""
+    if job.type == "email":
+        job.payload = None
 
 
 def send_email(payload):
@@ -126,6 +134,7 @@ def process_job(self, job_id):
                 return
             job.status, job.progress, job.completed_at = "COMPLETED", 100, now()
             job.result, job.lease_expires = result, None
+            forget_secrets(job)
             db.commit()
     except Exception as error:
         # Never overwrite a cancellation, a new retry, or a recovered lease.
@@ -138,6 +147,8 @@ def process_job(self, job_id):
             job.status = "FAILED" if failed else "QUEUED"
             job.completed_at = now() if failed else None
             job.lease_expires = None
+            if failed:
+                forget_secrets(job)
             kind, attempts = job.type, job.attempts
             db.commit()
         log.warning("%s job %s failed: %s", kind, job_id, type(error).__name__)
@@ -194,7 +205,13 @@ def worker_ready(sender=None, **_):
     queues = list(sender.app.amqp.queues.consume_from)
     worker_id = f"{socket.gethostname()}-{os.getpid()}"
 
+    def maintain():
+        with transaction() as db:
+            purge_expired(db)
+        purge_exports()
+
     def heartbeat():
+        next_maintenance = 0.0
         connection = redis.Redis.from_url(get_settings().redis_url, socket_timeout=3)
         key = f"{get_settings().queue_prefix}:workers:{worker_id}"
         while not heartbeat_stop.is_set():
@@ -202,6 +219,9 @@ def worker_ready(sender=None, **_):
                 connection.setex(key, 40, json.dumps({"queues": queues, "pid": os.getpid()}))
                 if "media" in queues:
                     recover_jobs()
+                    if time.monotonic() >= next_maintenance:
+                        next_maintenance = time.monotonic() + 3600
+                        maintain()
             except Exception:
                 log.exception("Worker heartbeat/recovery failed")
             heartbeat_stop.wait(10)
