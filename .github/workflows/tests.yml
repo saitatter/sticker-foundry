@@ -86,8 +86,6 @@ jobs:
         include:
           - os: windows-latest
             target: windows
-          - os: macos-latest
-            target: macos
           - os: ubuntu-24.04
             target: linux
     runs-on: ${{ matrix.os }}
@@ -109,11 +107,6 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path apps/client/build/windows/x64/runner/Release/* -DestinationPath dist/sticker-foundry-windows.zip
-      - name: Package macOS build
-        if: runner.os == 'macOS'
-        run: |
-          mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent apps/client/build/macos/Build/Products/Release/*.app dist/sticker-foundry-macos.zip
       - name: Package Linux build
         if: runner.os == 'Linux'
         run: |
@@ -125,7 +118,3 @@ jobs:
           name: sticker-foundry-${{ matrix.target }}-${{ github.sha }}
           path: dist/sticker-foundry-*
           retention-days: 7
-      - name: Compile iOS without signing
-        if: runner.os == 'macOS'
-        working-directory: apps/client
-        run: flutter build ios --release --no-codesign
