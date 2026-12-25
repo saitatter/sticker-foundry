@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import redis
 from celery import Celery, signals
+from fastapi import HTTPException
 from sqlalchemy import select, update
 
 from .config import get_settings
@@ -141,7 +142,9 @@ def process_job(self, job_id):
             job = db.scalar(select(MediaJob).where(MediaJob.id == job_id).with_for_update())
             if job is None or job.status != "PROCESSING" or job.run_token != token:
                 return
-            failed = job.attempts >= get_settings().queue_attempts
+            # A rejected request, such as a duplicate or invalid image, fails the same way every time.
+            rejected = isinstance(error, HTTPException) and error.status_code < 500
+            failed = rejected or job.attempts >= get_settings().queue_attempts
             job.error = str(getattr(error, "detail", error))[:2000]
             job.status = "FAILED" if failed else "QUEUED"
             job.completed_at = now() if failed else None
