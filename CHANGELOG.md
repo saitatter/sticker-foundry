@@ -46,7 +46,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 
 ### Refactors
 
-- **Smaller source files:** split the pack screen, editor, sign-in screens, pack routes and request limits into focused modules.
+- **Smaller source files:** split the pack screen, editor, sign-in screens, pack routes, request limits and the client's store into focused modules.
 - **Stay current with Flutter:** use the standalone `material_ui` package, because Flutter 3.50 deprecates the bundled Material library. Screen readers now announce the side navigation as tabs.
 
 - **One export builder:** ZIP and `.wastickers` exports share the same caching and safety checks.
