@@ -20,7 +20,7 @@ class StickerImage extends StatelessWidget {
     future: public
         ? store.api
               .request(
-                'public/packs/${pack['id']}/stickers/${sticker['id']}/file',
+                stickerPath(pack, sticker, public: true),
                 auth: false,
                 raw: true,
               )
