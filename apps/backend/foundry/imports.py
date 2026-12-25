@@ -1,8 +1,9 @@
-"""Read-only media inspection and preview cutouts before saving."""
+"""Media inspection, conversion and preview cutouts before saving."""
 
 import base64
 import hashlib
 import io
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import Response
@@ -11,11 +12,15 @@ from sqlalchemy.orm import Session
 
 from .auth import current_user
 from .common import fail
+from .config import get_settings
 from .db import db_dependency
-from .images import background_cutout, open_image
+from .images import open_image
+from .jobs import assert_queue_capacity, enqueue, owned_job
+from .media import stage_file
 from .models import User
 from .packs import media_options, upload_bytes
 from .schemas import MediaOptions
+from .storage import get_storage
 from .video import MAX_VIDEO_DURATION, validate_video_upload, video_to_animated_webp
 from .wastickers import import_wastickers, validate_wastickers_upload
 
@@ -43,11 +48,12 @@ def inspect_image(file: UploadFile = File(...), user: User = Depends(current_use
     }
 
 
-@router.post("/cutout")
-def preview_cutout(
+@router.post("/cutout/jobs", status_code=202)
+def queue_cutout(
     file: UploadFile = File(...),
     options: MediaOptions = Depends(media_options),
     user: User = Depends(current_user),
+    db: Session = db_dependency,
 ):
     if options.backgroundRemovalMode == "none":
         fail(400, "Choose a background removal mode to preview")
@@ -55,8 +61,28 @@ def preview_cutout(
     with open_image(content) as image:
         if getattr(image, "n_frames", 1) > 1:
             fail(400, "Cutout preview is only available for static images")
-    result = background_cutout(content, options)
-    return Response(content=result, media_type="image/png")
+    assert_queue_capacity(db)
+    storage = get_storage()
+    folder = f"{get_settings().s3_prefix}/jobs/{uuid4()}"
+    payload = {
+        "inputKey": storage.safe_key(f"{folder}/input"),
+        "outputKey": storage.safe_key(f"{folder}/output"),
+        "options": options.model_dump(),
+    }
+    stage_file(db, payload["inputKey"], content)
+    return enqueue(db, user.id, "cutout", payload)
+
+
+@router.get("/cutout/jobs/{job_id}/file")
+def cutout_file(job_id: str, user: User = Depends(current_user), db: Session = db_dependency):
+    job = owned_job(db, user.id, job_id)
+    if job.type != "cutout" or job.status != "COMPLETED":
+        fail(404, "Cutout preview not found")
+    return Response(
+        get_storage().read(job.payload["outputKey"]),
+        media_type="image/png",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.post("/video")

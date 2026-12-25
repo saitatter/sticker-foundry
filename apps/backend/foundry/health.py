@@ -2,6 +2,7 @@ import json
 import os
 import platform
 import time
+from collections import Counter
 from functools import lru_cache
 
 import psutil
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session
 from .common import iso
 from .config import get_settings
 from .db import db_dependency
+from .jobs import queue_name
 from .models import MediaJob, now
 
 router = APIRouter(tags=["Health"])
@@ -43,19 +45,18 @@ def queue_status(db):
             for queue in json.loads(content).get("queues", []):
                 if queue in workers:
                     workers[queue] += 1
-    counts = {
-        (kind, status): count
-        for kind, status, count in db.execute(
-            select(MediaJob.type, MediaJob.status, func.count()).group_by(MediaJob.type, MediaJob.status)
-        )
-    }
+    counts = Counter()
+    for kind, status, count in db.execute(
+        select(MediaJob.type, MediaJob.status, func.count()).group_by(MediaJob.type, MediaJob.status)
+    ):
+        counts[queue_name(kind), status] += count
     return [
         {
             "name": queue,
             "workers": workers[queue],
-            "waiting": counts.get((queue, "QUEUED"), 0),
-            "active": counts.get((queue, "PROCESSING"), 0),
-            "failed": counts.get((queue, "FAILED"), 0),
+            "waiting": counts[queue, "QUEUED"],
+            "active": counts[queue, "PROCESSING"],
+            "failed": counts[queue, "FAILED"],
             "delayed": 0,
         }
         for queue in QUEUES

@@ -5,11 +5,16 @@ import json
 import shutil
 import subprocess
 import zipfile
+from datetime import timedelta
 
 import pytest
 from foundry.config import get_settings
+from foundry.db import transaction
+from foundry.maintenance import purge_expired
+from foundry.models import MediaJob, now
 from PIL import Image
 
+from .conftest import register
 from .test_packs import image_bytes
 
 
@@ -52,7 +57,7 @@ def test_inspection_requires_auth_and_rejects_unsafe_images(client, owner, monke
 
 def test_cutout_preview_runs_removal_and_validates_inputs(client, owner):
     _, headers = owner
-    url = "/api/imports/cutout"
+    url = "/api/imports/cutout/jobs"
     photo = Image.new("RGBA", (32, 32), (255, 255, 255, 255))
     for y in range(10, 22):
         for x in range(10, 22):
@@ -87,11 +92,26 @@ def test_cutout_preview_runs_removal_and_validates_inputs(client, owner):
         files={"file": ("a.png", png, "image/png")},
         data={"backgroundRemovalMode": "threshold", "backgroundRemovalThreshold": "240"},
     )
-    assert response.status_code == 200, response.text
-    assert response.headers["content-type"].startswith("image/png")
-    with Image.open(io.BytesIO(response.content)) as cutout:
+    assert response.status_code == 202, response.text
+    job = response.json()
+    assert job["status"] == "COMPLETED", job
+    preview = client.get(f"{url}/{job['id']}/file", headers=headers)
+    assert preview.headers["content-type"].startswith("image/png")
+    with Image.open(io.BytesIO(preview.content)) as cutout:
         assert cutout.getpixel((0, 0))[3] == 0
         assert cutout.getpixel((16, 16))[3] == 255
+    _, stranger = register(client, "other@example.test")
+    assert client.get(f"{url}/{job['id']}/file", headers=stranger).status_code == 404
+
+    # Previews of private photos are kept only briefly.
+    files = get_settings().data_dir / "packs" / "jobs"
+    assert [path.name for path in files.rglob("*") if path.is_file()] == ["output"]
+    with transaction() as db:
+        db.get(MediaJob, job["id"]).completed_at = now() - timedelta(hours=2)
+    with transaction() as db:
+        purge_expired(db)
+    assert not [path for path in files.rglob("*") if path.is_file()]
+    assert client.get(f"{url}/{job['id']}/file", headers=headers).status_code == 404
 
 
 def test_video_conversion_validates_and_converts_clips(client, owner, monkeypatch):
@@ -149,8 +169,8 @@ def test_a_ten_second_clip_becomes_an_animated_sticker(client, owner, tmp_path):
     clip = tmp_path / "clip.mp4"
     subprocess.run(
         [
-            *("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=720x720:rate=30"),
-            *("-t", "10", "-pix_fmt", "yuv420p", str(clip)),
+            *("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "smptebars=size=720x720:rate=30"),
+            *("-vf", "hue=h=t*36", "-t", "10", "-pix_fmt", "yuv420p", str(clip)),
         ],
         check=True,
     )

@@ -10,6 +10,7 @@ from .models import MediaJob, PasswordResetToken, UserSession, now
 from .storage import get_storage
 
 JOB_RETENTION = timedelta(days=7)
+PREVIEW_RETENTION = timedelta(hours=1)
 CREDENTIAL_GRACE = timedelta(days=1)
 EXPORT_RETENTION = timedelta(days=7)
 
@@ -20,14 +21,18 @@ def purge_expired(db):
         select(MediaJob)
         .where(
             MediaJob.status.in_(["COMPLETED", "FAILED", "CANCELLED"]),
-            MediaJob.completed_at < moment - JOB_RETENTION,
+            or_(
+                MediaJob.completed_at < moment - JOB_RETENTION,
+                (MediaJob.type == "cutout") & (MediaJob.completed_at < moment - PREVIEW_RETENTION),
+            ),
         )
         .with_for_update(skip_locked=True)
     )
     storage = get_storage()
     for job in list(finished):
-        if key := (job.payload or {}).get("inputKey"):
-            after_commit(db, lambda key=key: storage.delete(key))
+        for name in ("inputKey", "outputKey"):
+            if key := (job.payload or {}).get(name):
+                after_commit(db, lambda key=key: storage.delete(key))
         db.delete(job)
     for model in (UserSession, PasswordResetToken):
         ended = model.revoked_at if model is UserSession else model.used_at

@@ -1,16 +1,7 @@
 part of 'pack.dart';
 
 extension _PackActions on _PackScreenState {
-  CutoutPreviewer? get cutoutPreviewer => s.offline
-      ? null
-      : (data, fileName, options) async => await s.api.request(
-          'imports/cutout',
-          method: 'POST',
-          raw: true,
-          file: data,
-          fileName: fileName,
-          fields: options,
-        ) as Uint8List;
+  CutoutPreviewer? get cutoutPreviewer => s.offline ? null : s.cutout;
 
   Future<void> upload({
     String? replace,
