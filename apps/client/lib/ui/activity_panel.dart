@@ -23,14 +23,21 @@ class _ActivityPanelState extends State<ActivityPanel> {
   late Future<dynamic> data;
   int page = 0, size = 10;
   String get path => 'packs/${widget.packId}/activity';
+  // One entry beyond the page tells whether another page follows.
+  Future<dynamic> fetch() =>
+      widget.store.api.request('$path?limit=${size + 1}&offset=${page * size}');
   @override
   void initState() {
     super.initState();
-    data = widget.store.api.request(path);
+    data = fetch();
   }
 
   void reload() => setState(() {
-    data = widget.store.api.request(path);
+    data = fetch();
+  });
+  void show(int next) => setState(() {
+    page = next;
+    data = fetch();
   });
   @override
   Widget build(BuildContext context) => FutureBuilder(
@@ -39,12 +46,11 @@ class _ActivityPanelState extends State<ActivityPanel> {
       if (snapshot.hasError) {
         return requestFailure(snapshot.error, reload);
       }
-      if (!snapshot.hasData) {
+      if (snapshot.connectionState != ConnectionState.done) {
         return const Center(child: CircularProgressIndicator());
       }
-      final rows = objects(snapshot.data),
-          pages = (rows.length / size).ceil().clamp(1, 100000);
-      final current = page.clamp(0, pages - 1);
+      final rows = objects(snapshot.data);
+      final more = rows.length > size;
       return Column(
         children: [
           Wrap(
@@ -60,23 +66,21 @@ class _ActivityPanelState extends State<ActivityPanel> {
                       ),
                     )
                     .toList(),
-                onChanged: (v) => setState(() {
+                onChanged: (v) {
                   size = v!;
-                  page = 0;
-                }),
+                  show(0);
+                },
               ),
               action(
                 Icons.chevron_left,
                 'Previous page',
-                current > 0 ? () => setState(() => page = current - 1) : null,
+                page > 0 ? () => show(page - 1) : null,
               ),
-              Text('Page ${current + 1} of $pages · ${rows.length} entries'),
+              Text('Page ${page + 1}'),
               action(
                 Icons.chevron_right,
                 'Next page',
-                current + 1 < pages
-                    ? () => setState(() => page = current + 1)
-                    : null,
+                more ? () => show(page + 1) : null,
               ),
               action(Icons.refresh, 'Refresh activity', reload),
               if (widget.manage)
@@ -98,7 +102,7 @@ class _ActivityPanelState extends State<ActivityPanel> {
               children: [
                 if (rows.isEmpty)
                   const ListTile(title: Text('No activity yet')),
-                for (final row in rows.skip(current * size).take(size))
+                for (final row in rows.take(size))
                   ActivityEntry(
                     entry: row,
                     onDelete: widget.manage

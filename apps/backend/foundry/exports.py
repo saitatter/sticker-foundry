@@ -10,10 +10,12 @@ from .config import get_settings
 from .storage import get_storage
 
 
+def released(pack, rows):
+    return [row for row in rows if not pack.requires_approval or row.review_status == "APPROVED"]
+
+
 def export_stickers(db, pack):
-    return [
-        row for row in stickers(db, pack.id) if not pack.requires_approval or row.review_status == "APPROVED"
-    ]
+    return released(pack, stickers(db, pack.id))
 
 
 def clean_emojis(values):

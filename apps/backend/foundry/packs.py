@@ -18,13 +18,14 @@ from .access import (
     quota,
     sticker_data,
     stickers,
+    stickers_by_pack,
     team_edit,
 )
 from .auth import current_user
 from .common import audit, data, fail, iso, snake
 from .config import get_settings
 from .db import after_commit, db_dependency
-from .exports import build_zip, content_hash, contents, export_stickers, manifest
+from .exports import build_zip, content_hash, contents, export_stickers, manifest, released
 from .media import apply_upload, stage_file
 from .models import Pack, Sticker, User
 from .schemas import CreatePack, MediaOptions, StickerIds, Transfer, UpdatePack, UpdateSticker
@@ -570,11 +571,12 @@ def sync(user: User = Depends(current_user), db: Session = db_dependency):
     from .models import now
 
     access = Access(db, user.id)
-    rows = db.scalars(access.visible().order_by(Pack.updated_at.desc(), Pack.name))
+    rows = list(db.scalars(access.visible().order_by(Pack.updated_at.desc(), Pack.name)))
+    grouped = stickers_by_pack(db, [row.id for row in rows])
     result = []
     for pack in rows:
-        exported = export_stickers(db, pack)
-        summary = access.summary(pack)
+        exported = released(pack, grouped[pack.id])
+        summary = access.summary(pack, rows=grouped[pack.id])
         summary["stickerCount"] = len(exported)
         summary["isOwner"] = pack.owner_id == user.id
         summary["contentHash"] = content_hash(pack, exported, tray=False)

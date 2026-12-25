@@ -3,7 +3,7 @@ import copy
 import os
 import re
 import threading
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from playwright.sync_api import Page, Route
@@ -92,9 +92,11 @@ def mock_api(page: Page):
                 "backgroundRemoval": {"thresholdAvailable": True},
             }
         elif path.endswith("/activity"):
+            query = parse_qs(urlsplit(request.url).query)
+            start, size = int(query.get("offset", [0])[0]), int(query.get("limit", [100])[0])
             body = [
                 {"id": f"event-{i}", "action": f"Event {i}", "createdAt": "2026-10-26"} for i in range(12)
-            ]
+            ][start : start + size]
         elif re.fullmatch(r"packs/pack/stickers/s\d", path) and method == "PATCH":
             packs[0]["stickers"] = [
                 {**s, **request.post_data_json} if path.endswith("/" + s["id"]) else s

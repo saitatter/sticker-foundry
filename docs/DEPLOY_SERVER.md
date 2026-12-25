@@ -18,4 +18,4 @@ Ports bind to loopback. Put an HTTPS reverse proxy before the web port; web prox
 
 For published images set `STICKER_FOUNDRY_VERSION` to an exact release and add `-f docker-compose.ghcr.yml`. Server archives include source inputs for Docker builds.
 
-Check `/api/health/ready` through the public origin. Back up PostgreSQL and media consistently; preserve `.env` securely. Restore into an isolated instance first and verify exports and permissions. Never run disposable acceptance tests against production.
+Check `/api/health/ready` through the public origin. Back up PostgreSQL and media consistently before upgrading, because the server migrates the schema when it starts; preserve `.env` securely. Restore into an isolated instance first and verify exports and permissions. Never run disposable acceptance tests against production.

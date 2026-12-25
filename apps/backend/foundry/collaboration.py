@@ -202,14 +202,19 @@ def pack_activity(db, row):
 @router.get("/{pack_id}/activity")
 def activity(
     pack_id: str,
-    limit: int | None = Query(default=None, ge=1, le=100),
+    limit: int = Query(default=100, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     user: User = Depends(current_user),
     db: Session = db_dependency,
 ):
     Access(db, user.id).get(pack_id, permission="member")
-    query = select(AuditLog).where(activity_scope(pack_id)).order_by(AuditLog.created_at.desc())
-    if limit:
-        query = query.limit(limit)
+    query = (
+        select(AuditLog)
+        .where(activity_scope(pack_id))
+        .order_by(AuditLog.created_at.desc(), AuditLog.id)
+        .offset(offset)
+        .limit(limit)
+    )
     return [pack_activity(db, row) for row in db.scalars(query)]
 
 

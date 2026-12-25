@@ -68,10 +68,11 @@ class Access:
             self.teams[team_id] = self.db.get(Team, team_id)
         return self.teams.get(team_id)
 
-    def summary(self, pack, *, detail=False, counts=None):
-        rows = None
-        if detail or counts is None:
-            rows = [row for row in stickers(self.db, pack.id) if self.can_see(pack, row)]
+    def summary(self, pack, *, detail=False, counts=None, rows=None):
+        if rows is None and (detail or counts is None):
+            rows = stickers(self.db, pack.id)
+        if rows is not None:
+            rows = [row for row in rows if self.can_see(pack, row)]
             total = len(rows)
             approved = sum(row.review_status == "APPROVED" for row in rows)
         else:
@@ -116,6 +117,15 @@ def stickers(db, pack_id: str):
             select(Sticker).where(Sticker.pack_id == pack_id).order_by(Sticker.position, Sticker.created_at)
         )
     )
+
+
+def stickers_by_pack(db, ids):
+    grouped = {pack_id: [] for pack_id in ids}
+    for row in db.scalars(
+        select(Sticker).where(Sticker.pack_id.in_(ids)).order_by(Sticker.position, Sticker.created_at)
+    ):
+        grouped[row.pack_id].append(row)
+    return grouped
 
 
 def public_pack(db, pack_id: str) -> Pack:

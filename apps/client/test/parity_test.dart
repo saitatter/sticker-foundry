@@ -324,17 +324,23 @@ void main() {
     },
   );
 
-  testWidgets('activity paginates complete history and changes page size', (
+  testWidgets('activity requests one page at a time and changes page size', (
     tester,
   ) async {
     final store = TestStore()
       ..api = FoundryApi(
         'http://example.test/api/',
         client: MockClient(
-          (_) async => http.Response(
-            jsonEncode([
-              for (var i = 0; i < 12; i++) {'id': '$i', 'action': 'event-$i'},
-            ]),
+          (request) async => http.Response(
+            jsonEncode(
+              [
+                    for (var i = 0; i < 12; i++)
+                      {'id': '$i', 'action': 'event-$i'},
+                  ]
+                  .skip(int.parse(request.url.queryParameters['offset']!))
+                  .take(int.parse(request.url.queryParameters['limit']!))
+                  .toList(),
+            ),
             200,
           ),
         ),
@@ -347,7 +353,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Page 1 of 2'), findsOneWidget);
+    expect(find.text('Page 1'), findsOneWidget);
     await tester.tap(find.byTooltip('Next page'));
     await tester.pumpAndSettle();
     expect(find.text('event-10'), findsOneWidget);
@@ -355,7 +361,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('25 per page').last);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Page 1 of 1'), findsOneWidget);
+    expect(find.text('event-11'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

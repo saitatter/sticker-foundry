@@ -145,7 +145,7 @@ def test_settings_lists_render_and_activity_can_refresh(page: Page):
     page.get_by_role("button", name=re.compile("Little moments")).click()
     page.get_by_role("button", name="Activity", exact=True).click()
     page.get_by_role("button", name="Refresh activity", exact=True).click()
-    expect(page.get_by_role("group", name=re.compile("Page 1 of 2"))).to_be_visible()
+    expect(page.get_by_role("group", name=re.compile(r"Page 1\b"))).to_be_visible()
 
 
 def test_invalid_credentials_keep_form_usable(page: Page):
@@ -171,13 +171,13 @@ def test_deep_links_refresh_and_history(page: Page):
     with page.expect_event("domcontentloaded"):
         page.evaluate("() => location.reload()")
     page.locator("flt-semantics-placeholder").evaluate("element => element.click()")
-    expect(page.get_by_role("group", name=re.compile("Page 1 of 2"))).to_be_visible()
+    expect(page.get_by_role("group", name=re.compile(r"Page 1\b"))).to_be_visible()
     expect(page.get_by_role("textbox", name="Password", exact=True)).to_have_count(0)
     page.go_back()
     expect(page).to_have_url(re.compile(r"/stickers$"))
     expect(page.get_by_role("checkbox", name="Select sticker 1")).to_be_visible()
     page.go_forward()
-    expect(page.get_by_role("group", name=re.compile("Page 1 of 2"))).to_be_visible()
+    expect(page.get_by_role("group", name=re.compile(r"Page 1\b"))).to_be_visible()
 
 
 def test_keyboard_range_and_bulk_review(page: Page):
@@ -209,12 +209,12 @@ def test_activity_pagination(page: Page):
     sign_in(page)
     page.get_by_role("button", name=re.compile("Little moments")).click()
     page.get_by_role("button", name="Activity", exact=True).click()
-    expect(page.get_by_role("group", name=re.compile("Page 1 of 2"))).to_be_visible()
+    expect(page.get_by_role("group", name=re.compile(r"Page 1\b"))).to_be_visible()
     page.get_by_role("button", name="Next page", exact=True).click()
     expect(page.get_by_role("button", name=re.compile(r"^Event 10 "))).to_be_visible()
     page.get_by_role("button", name="10 per page", exact=True).click()
     page.get_by_role("menuitem", name="25 per page", exact=True).click()
-    expect(page.get_by_role("group", name=re.compile("Page 1 of 1"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile(r"^Event 11 "))).to_be_visible()
 
 
 def test_admin_route_and_public_password_reset(page: Page):
