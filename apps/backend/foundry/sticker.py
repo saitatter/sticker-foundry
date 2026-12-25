@@ -35,5 +35,5 @@ def finish_sticker(content: bytes) -> bytes | None:
     sticker.putalpha(Image.fromarray(ring))
     sticker.alpha_composite(canvas)
     output = io.BytesIO()
-    sticker.save(output, format="PNG")
+    sticker.save(output, format="PNG", compress_level=1)
     return output.getvalue()

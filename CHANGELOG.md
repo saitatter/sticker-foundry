@@ -7,7 +7,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 ### Features
 
 - **Cut out by hand:** draw around what you want to keep with the new freehand tool in the editor; draw again to add areas, then refine with Erase and Restore.
-- **Cut out people automatically:** choose People under Background to get a clean sticker of the person with a white border. It needs the server's AI option and about 2 GB of free memory per photo with the default model.
+- **Cut out people automatically:** choose People under Background to get a clean sticker of the person with a white border. It needs the server's AI option and about 2 GB of free memory per photo with the default model. Large camera photos are scaled down first, so a sticker takes a few seconds.
 - **Choose a sticker source:** take a photo or selfie, open the gallery, select files, reuse a sticker from a compatible pack or start with text on a transparent canvas. Recover interrupted Android photo selections within their original account and server.
 - **Bring existing stickers into your library:** preview folder or file imports, skip identical files and split static/animated stickers into packs of up to 30. Use Android's scoped folder picker, stop and retry unfinished imports, and respect server upload limits.
 - **Arrange packs visually:** use a centered tray icon and a clean, numbered three-column phone grid. Hold and drag images to preview their order live, with automatic scrolling; save on release and undo cancelled or failed moves.
@@ -20,6 +20,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 - **Upload larger images on the web:** the bundled proxy accepts uploads up to the server limit instead of stopping at 1 MB, and rate limits and audit entries use each visitor's address instead of the proxy's.
 - **Keep private pack details private:** activity no longer shows invite codes, IP addresses or devices, and only members see activity, comments and unapproved stickers. Replacing or copying a sticker into a reviewed pack asks for approval again, and a pack with stickers cannot switch between static and animated.
 - **Patched dependencies:** update filelock and opentelemetry-api to releases without known vulnerabilities.
+- **Stickers save faster:** static stickers are encoded about two seconds sooner at practically the same file size.
 - **AI background removal works again:** servers with the AI option no longer fall back to the simple light-background cleanup on every image.
 
 ### Refactors

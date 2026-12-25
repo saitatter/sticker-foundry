@@ -70,7 +70,7 @@ def remove_with_small_model(content: bytes) -> bytes:
     alpha = Image.fromarray(np.rint(matte * 255).astype(np.uint8))
     image.putalpha(alpha.resize(image.size, Image.Resampling.BILINEAR))
     output = io.BytesIO()
-    image.save(output, format="PNG")
+    image.save(output, format="PNG", compress_level=1)
     return output.getvalue()
 
 
