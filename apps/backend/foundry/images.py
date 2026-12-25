@@ -222,8 +222,6 @@ def process_image(
             value is not None
             for value in (options.animatedTrimStart, options.animatedTrimEnd, options.animatedFrameRate)
         )
-        if edited and source.width * source.height * count > get_settings().upload_max_animated_edit_pixels:
-            fail(400, "Animated frame editing exceeds the configured editable pixel budget")
         for index in range(count if animated and not tray else 1):
             source.seek(index)
             frames.append(fit(source.copy(), 96 if tray else 512))

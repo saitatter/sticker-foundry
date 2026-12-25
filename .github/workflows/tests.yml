@@ -26,6 +26,8 @@ jobs:
           cache: true
       - run: flutter pub get
         working-directory: apps/client
+      - name: Install ffmpeg for the video conversion test
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: dart run tool/ci_check.dart
       - name: Audit dependencies
         # CVE-2026-137940 (Pillow ImageMath divide/modulo, unused here) has no fixed

@@ -1,6 +1,8 @@
 import base64
 import hashlib
 import io
+import shutil
+import subprocess
 
 import pytest
 from foundry.config import get_settings
@@ -92,8 +94,6 @@ def test_cutout_preview_runs_removal_and_validates_inputs(client, owner):
 
 def test_video_conversion_validates_and_converts_clips(client, owner, monkeypatch):
     import json
-    import shutil
-    import subprocess
     from pathlib import Path
 
     _, headers = owner
@@ -140,6 +140,39 @@ def test_video_conversion_validates_and_converts_clips(client, owner, monkeypatc
         files={"file": ("clip.mp4", b"fake-mp4-data", "video/mp4")},
     )
     assert too_large.status_code == 400 and "exceeds" in too_large.json()["message"]
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg is not installed")
+def test_a_ten_second_clip_becomes_an_animated_sticker(client, owner, tmp_path):
+    _, headers = owner
+    clip = tmp_path / "clip.mp4"
+    subprocess.run(
+        [
+            *("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=720x720:rate=30"),
+            *("-t", "10", "-pix_fmt", "yuv420p", str(clip)),
+        ],
+        check=True,
+    )
+    converted = client.post(
+        "/api/imports/video", headers=headers, files={"file": ("clip.mp4", clip.read_bytes(), "video/mp4")}
+    )
+    assert converted.status_code == 200, converted.text
+    pack = client.post(
+        "/api/packs", headers=headers, json={"name": "Clips", "publisher": "QA", "isAnimated": True}
+    ).json()
+    # The editor always sends its trim range, even when nothing was changed.
+    saved = client.post(
+        f"/api/packs/{pack['id']}/stickers",
+        headers=headers,
+        files={"file": ("clip.webp", converted.content, "image/webp")},
+        data={
+            "backgroundRemovalMode": "none",
+            "animatedTrimStart": "0",
+            "animatedTrimEnd": "10",
+            "animatedFrameRate": "15",
+        },
+    )
+    assert saved.status_code == 201, saved.text
 
 
 def test_wastickers_export_and_import_roundtrip_and_safety(client, owner):

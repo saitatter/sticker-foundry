@@ -43,7 +43,6 @@ class Settings(BaseSettings):
     s3_secret_access_key: str = ""
     upload_max_pixels: int = 25_000_000
     upload_max_total_pixels: int = 80_000_000
-    upload_max_animated_edit_pixels: int = 20_000_000
     upload_max_animated_frames: int = 300
     queue_prefix: str = "sticker-foundry"
     queue_attempts: int = 3
