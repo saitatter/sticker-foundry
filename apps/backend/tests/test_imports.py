@@ -164,6 +164,29 @@ def test_video_conversion_validates_and_converts_clips(client, owner, monkeypatc
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg is not installed")
+@pytest.mark.parametrize(("extension", "codec"), [("mp4", "mpeg4"), ("mov", "mpeg4"), ("webm", "libvpx")])
+def test_only_real_video_containers_are_opened(client, owner, tmp_path, extension, codec):
+    clip = tmp_path / f"clip.{extension}"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "smptebars=size=64x64:rate=10", "-t", "1"]
+        + ["-vf", "hue=h=t*90", "-c:v", codec, str(clip)],
+        check=True,
+    )
+
+    def convert(content):
+        return client.post(
+            "/api/imports/video",
+            headers=owner[1],
+            files={"file": (f"clip.{extension}", content, "application/octet-stream")},
+        ).status_code
+
+    assert convert(clip.read_bytes()) == 200
+    playlist = f"ffconcat version 1.0\nfile {clip.name}\n".encode()
+    assert convert(playlist) == 400
+    assert convert(f"#EXTM3U\n#EXTINF:1,\n{clip.as_posix()}\n#EXT-X-ENDLIST\n".encode()) == 400
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg is not installed")
 def test_a_ten_second_clip_becomes_an_animated_sticker(client, owner, tmp_path):
     _, headers = owner
     clip = tmp_path / "clip.mp4"
