@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../core/api.dart';
 import '../core/native_bridge.dart';
 import '../core/store.dart';
+import 'app_update.dart';
 import 'auth_screens.dart';
 import 'common.dart';
 import 'pack.dart';
@@ -464,6 +465,22 @@ class _HomeState extends State<Home> {
                             ? 'Import pack'
                             : 'Choose pack',
                       ),
+                    ),
+                  ],
+                ),
+              if (tab == 0 && s.updateBanner)
+                MaterialBanner(
+                  content: Text(
+                    'Sticker Foundry ${s.update!.version} is available.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: s.skipUpdate,
+                      child: const Text('Skip'),
+                    ),
+                    TextButton(
+                      onPressed: () => showAppUpdate(context, s),
+                      child: const Text('See update'),
                     ),
                   ],
                 ),
