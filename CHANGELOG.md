@@ -20,6 +20,7 @@ Create stickers from photos, text or existing packs, import image folders and ar
 
 ### CI & Build
 
+- **PR title check runs again:** use the `pull_request` trigger, because GitHub now blocks `pull_request_target` on public repositories by default.
 - **Keep phone testing separate:** install an optional QA debug app beside the normal app, with its own data and WhatsApp provider identity.
 
 ### Docs
