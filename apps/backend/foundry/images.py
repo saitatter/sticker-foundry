@@ -17,6 +17,7 @@ from scipy import ndimage
 from .common import fail
 from .config import get_settings
 from .schemas import MediaOptions
+from .sticker import finish_sticker
 
 log = logging.getLogger(__name__)
 
@@ -66,31 +67,44 @@ def open_image(content: bytes) -> Image.Image:
         fail(400, f"Upload is not a valid or safely sized image file: {type(error).__name__}")
 
 
+def run_remover(command: str, content: bytes) -> bytes:
+    """Run a configured background-removal command and return its checked output image."""
+    with tempfile.TemporaryDirectory(prefix="sticker-foundry-bg-") as directory:
+        source, target = Path(directory) / "input.png", Path(directory) / "output.png"
+        source.write_bytes(content)
+        # Parse arguments before expansion; paths containing spaces remain one argument.
+        args = [
+            arg.replace("{input}", str(source)).replace("{output}", str(target))
+            for arg in shlex.split(command)
+        ]
+        subprocess.run(
+            args,
+            cwd=directory,
+            check=True,
+            capture_output=True,
+            timeout=get_settings().background_removal_timeout_ms / 1000,
+        )
+        result = target.read_bytes()
+    with open_image(result) as checked:
+        checked.load()
+    return result
+
+
 def background_cutout(content: bytes, options: MediaOptions) -> bytes:
     if options.backgroundRemovalMode == "none":
         return content
     settings = get_settings()
-    if options.backgroundRemovalMode == "ai" and settings.background_removal_command:
+    mode = options.backgroundRemovalMode
+    if mode == "person" and settings.person_cutout_command:
         try:
-            with tempfile.TemporaryDirectory(prefix="sticker-foundry-bg-") as directory:
-                source, target = Path(directory) / "input.png", Path(directory) / "output.png"
-                source.write_bytes(content)
-                # Parse arguments before expansion; paths containing spaces remain one argument.
-                args = [
-                    arg.replace("{input}", str(source)).replace("{output}", str(target))
-                    for arg in shlex.split(settings.background_removal_command)
-                ]
-                subprocess.run(
-                    args,
-                    cwd=directory,
-                    check=True,
-                    capture_output=True,
-                    timeout=settings.background_removal_timeout_ms / 1000,
-                )
-                result = target.read_bytes()
-                with open_image(result) as checked:
-                    checked.load()
-                return result
+            cutout = run_remover(settings.person_cutout_command, content)
+            if (sticker := finish_sticker(cutout)) is not None:
+                return sticker
+        except (OSError, subprocess.SubprocessError, HTTPException) as error:
+            log.warning("Person cutout failed; using general removal: %s", type(error).__name__)
+    if mode in ("ai", "person") and settings.background_removal_command:
+        try:
+            return run_remover(settings.background_removal_command, content)
         except (OSError, subprocess.SubprocessError, HTTPException) as error:
             log.warning("AI background removal failed; using threshold: %s", type(error).__name__)
     with open_image(content) as source:

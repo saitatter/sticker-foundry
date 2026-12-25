@@ -10,6 +10,8 @@ docker compose -f docker-compose.yml -f docker-compose.production.yml up -d --bu
 
 Add `-f docker-compose.ai.yml` for CPU AI removal. The first AI request may download model weights into persistent storage. Threshold removal needs no download.
 
+The People cutout uses `birefnet-general-lite` (about 215 MB download, close to 8 GB peak memory and 30 seconds per photo on a desktop CPU). On a smaller server set `PERSON_CUTOUT_COMMAND=python -m foundry.remove_background u2net_human_seg {input} {output}`: under 1 GB, with rougher edges. If the model fails or runs out of memory, general background removal is used.
+
 Ports bind to loopback. Put an HTTPS reverse proxy before the web port; web proxies `/api` to FastAPI. Keep PostgreSQL and Redis private. All workers must share the API image version and storage configuration.
 
 For published images set `STICKER_FOUNDRY_VERSION` to an exact release and add `-f docker-compose.ghcr.yml`. Server archives include source inputs for Docker builds.

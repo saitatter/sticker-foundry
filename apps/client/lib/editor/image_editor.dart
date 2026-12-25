@@ -13,6 +13,7 @@ export 'editor_document.dart';
 enum EditorTool {
   move,
   crop,
+  freehand,
   text,
   erase,
   restore,
@@ -80,6 +81,7 @@ class _ImageEditorState extends State<ImageEditor>
       startPoint = Offset.zero;
   Rect startCrop = const Rect.fromLTWH(0, 0, 1, 1);
   int selectedText = -1, cropCorner = -1;
+  List<Offset> lassoDraft = [];
   String background = 'none';
   double fps = 15, quality = 82;
   double get threshold => doc.threshold;
@@ -504,6 +506,7 @@ class _ImageEditorState extends State<ImageEditor>
   IconData icon(EditorTool tool) => switch (tool) {
     EditorTool.move => Icons.pan_tool_outlined,
     EditorTool.crop => Icons.crop,
+    EditorTool.freehand => Icons.gesture,
     EditorTool.text => Icons.text_fields,
     EditorTool.erase => Icons.auto_fix_normal,
     EditorTool.restore => Icons.healing,
@@ -516,6 +519,7 @@ class _ImageEditorState extends State<ImageEditor>
   String label(EditorTool tool) => switch (tool) {
     EditorTool.move => 'Move / zoom',
     EditorTool.crop => 'Crop',
+    EditorTool.freehand => 'Freehand cut',
     EditorTool.text => 'Text',
     EditorTool.erase => 'Erase',
     EditorTool.restore => 'Restore',
@@ -619,6 +623,9 @@ class _ImageEditorState extends State<ImageEditor>
                         }
                         checkpoint();
                       }
+                      if (tool == EditorTool.freehand) {
+                        lassoDraft = [startPoint];
+                      }
                       if ([
                         EditorTool.erase,
                         EditorTool.restore,
@@ -651,6 +658,11 @@ class _ImageEditorState extends State<ImageEditor>
                           return;
                         }
                         final p = point(details.localFocalPoint, size);
+                        if (tool == EditorTool.freehand) {
+                          lassoDraft.add(
+                            Offset(p.dx.clamp(0, 1), p.dy.clamp(0, 1)),
+                          );
+                        }
                         if ([
                               EditorTool.erase,
                               EditorTool.restore,
@@ -701,6 +713,20 @@ class _ImageEditorState extends State<ImageEditor>
                         }
                       });
                     },
+                    onScaleEnd: (_) {
+                      if (tool != EditorTool.freehand) return;
+                      final points = lassoDraft;
+                      setState(() => lassoDraft = []);
+                      // Pinch gestures draw nothing; only a single-finger loop is kept.
+                      if (points.length < 3) return;
+                      checkpoint();
+                      if (!doc.addLasso(points)) {
+                        undo.removeLast();
+                        return;
+                      }
+                      setState(() {});
+                      updatePreview();
+                    },
                     child: ClipRect(
                       child: CustomPaint(
                         size: size,
@@ -714,6 +740,7 @@ class _ImageEditorState extends State<ImageEditor>
                           zoom,
                           selectedText,
                           tool == EditorTool.text,
+                          lassoDraft,
                         ),
                         child: preview == null
                             ? Center(
@@ -1040,6 +1067,19 @@ class _ImageEditorState extends State<ImageEditor>
           onChanged: (v) => change(() => doc.shadow = v!),
         ),
       ],
+      if (tool == EditorTool.freehand) ...[
+        const Text(
+          'Draw around what you want to keep, then lift your finger: everything outside the line is cut away. Draw again to add more areas.',
+        ),
+        TextButton.icon(
+          onPressed: doc.lasso.isEmpty ? null : () => change(doc.lasso.clear),
+          icon: const Icon(Icons.layers_clear),
+          label: const Text('Clear freehand cut'),
+        ),
+        const Text(
+          'Use Restore to bring parts back, or Erase to refine the edge.',
+        ),
+      ],
       if ([EditorTool.erase, EditorTool.restore].contains(tool)) ...[
         const Text('Paint directly on the image. Use two fingers to zoom.'),
         slider('Brush', brush * 512, 4, 96, (v) => brush = v / 512),
@@ -1092,14 +1132,17 @@ class _ImageEditorState extends State<ImageEditor>
             ButtonSegment(value: 'none', label: Text('None')),
             ButtonSegment(value: 'threshold', label: Text('Clean')),
             ButtonSegment(value: 'ai', label: Text('AI')),
+            ButtonSegment(value: 'person', label: Text('People')),
           ],
           selected: {background},
           onSelectionChanged: widget.animated
               ? null
               : (v) => setState(() => background = v.first),
         ),
-        const Text(
-          'Background removal is processed by your server when you save.',
+        Text(
+          background == 'person'
+              ? 'Your server cuts out the person with an AI model and adds a white sticker border when you save. Without the AI option on the server, the general cleanup is used.'
+              : 'Background removal is processed by your server when you save.',
         ),
         if (background != 'none' || doc.removeLightBackground) ...[
           slider('Threshold', threshold, 180, 255, (v) => threshold = v),

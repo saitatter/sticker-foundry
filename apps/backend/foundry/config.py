@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     media_queue_max_waiting: int = 50
     media_queue_retry_after_seconds: int = 5
     background_removal_command: str = ""
+    person_cutout_command: str = ""
     background_removal_timeout_ms: int = 120_000
     throttle_ttl_ms: int = 60_000
     throttle_limit: int = 300
