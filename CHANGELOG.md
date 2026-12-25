@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Create stickers from photos, text or existing packs, cut them out by hand or automatically, import image folders and arrange packs with live drag previews. This version no longer includes a macOS app. Databases from 2.0.0 are upgraded in place when the server starts, so back up first.
+Create stickers from photos, text or existing packs, cut them out by hand or automatically, import image folders and arrange packs with live drag previews. The macOS app is built but not tested. Databases from 2.0.0 are upgraded in place when the server starts, so back up first.
 
 ### Features
 
@@ -53,7 +53,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 ### CI & Build
 
 - **Faster checks:** run browser acceptance in parallel, one job per browser, and reuse Gradle downloads for Android builds.
-- **No prebuilt macOS app:** releases and CI no longer build for macOS or iOS, because GitHub does not assign macOS runners to this project.
+- **macOS app without tests:** releases still include a macOS build, but CI no longer tests macOS or compiles for iOS. The macOS archive can arrive after the other downloads.
 - **PR title check runs again:** use the `pull_request` trigger, because GitHub now blocks `pull_request_target` on public repositories by default.
 - **Dependency audit passes:** temporarily ignore CVE-2026-137940 in Pillow, which has no fixed release and affects `ImageMath`, unused here.
 - **Keep phone testing separate:** install an optional QA debug app beside the normal app, with its own data and WhatsApp provider identity.

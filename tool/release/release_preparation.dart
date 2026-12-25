@@ -90,7 +90,7 @@ String releaseNotes({
     '## Changes since last release\n\n'
     "${entries.replaceAllMapped(RegExp(r'\]\((?!https?:|#)([^)]+)\)'), (match) => '](https://github.com/$repository/blob/v$version/${match[1]})')}\n\n"
     '## Installing & Updating\n\n'
-    'Download the Android APK or Windows and Linux archives from the assets below. '
+    'Download the Android APK or Windows, macOS and Linux archives from the assets below. '
     'If Android signing is not configured, the APK is explicitly named `sticker-foundry-android-debug.apk`. '
     'The server archive includes the Docker deployment files; the web archive contains the browser client.\n\n'
     'For installation, compatibility requirements and server configuration, see the '
