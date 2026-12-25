@@ -13,6 +13,7 @@ Create stickers from photos, text or existing packs, import image folders and ar
 ### Fixes
 
 - **Patched dependencies:** update filelock and opentelemetry-api to releases without known vulnerabilities.
+- **AI background removal works again:** servers with the AI option no longer fall back to the simple light-background cleanup on every image.
 
 ### Refactors
 
