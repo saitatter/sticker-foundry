@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sticker_foundry/core/api.dart';
+import 'package:sticker_foundry/core/native_bridge.dart';
 
 import 'client_test.dart' show TestStore;
 
@@ -15,6 +20,29 @@ TestStore storeWith(Future<http.Response> Function(http.Request) handler) =>
       );
 
 void main() {
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
+        .setMockMethodCallHandler(NativeBridge.channel, (_) async => null);
+  });
+
+  test('sign out clears this device before it tells the server', () async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({'session': 'saved'});
+    Object? sent;
+    late final TestStore store;
+    store = storeWith((request) async {
+      sent = jsonDecode(request.body);
+      expect(store.user, isNull);
+      expect(await store.secure.read(key: 'session'), isNull);
+      throw http.ClientException('Unreachable');
+    });
+    store.prefs = await SharedPreferences.getInstance();
+    store.api.refreshToken = 'refresh';
+    await store.signOut();
+    expect(sent, {'refreshToken': 'refresh'});
+    expect(store.api.refreshToken, isNull);
+  });
+
   test('an upload reloads the library once', () async {
     final requests = <String>[];
     final store = storeWith((request) async {
@@ -33,8 +61,6 @@ void main() {
     expect(requests.where((path) => path == 'teams'), hasLength(1));
     expect(requests, contains('sync/packs'));
   });
-
-  TestWidgetsFlutterBinding.ensureInitialized();
 
   test('image addresses change when the image changes', () async {
     final requests = <String>[];

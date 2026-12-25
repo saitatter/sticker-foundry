@@ -29,6 +29,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 - **Replace images without timeouts:** replacing a sticker image now runs in the background queue with progress, like a new upload, and two browser tabs no longer sign each other out.
 - **See edited images right away on the web:** replaced stickers and tray icons no longer show the old image from the browser cache.
 - **Delete packs without extra downloads:** deleting a pack no longer downloads every other pack you can see, and an upload reloads the library once instead of up to three times.
+- **Sign out without a connection:** the device signs out at once instead of waiting up to 90 seconds for an unreachable server.
 - **Uploads survive a brief connection loss:** a short network problem while an image is processed no longer reports the upload as failed.
 - **Keep editing during uploads:** renaming, sorting or adding stickers no longer waits until another image in the same pack is processed.
 - **See upload problems right away:** a duplicate or invalid image fails at once instead of being processed three times.
