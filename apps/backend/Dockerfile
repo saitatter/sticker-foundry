@@ -22,6 +22,7 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     PYTHONUNBUFFERED=1 \
     DATA_DIR=/data \
     U2NET_HOME=/data/rembg \
+    FORWARDED_ALLOW_IPS=127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16 \
     OMP_NUM_THREADS=1
 WORKDIR /app
 COPY apps/backend/pyproject.toml apps/backend/uv.lock ./

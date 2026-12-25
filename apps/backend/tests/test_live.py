@@ -19,6 +19,30 @@ pytestmark = pytest.mark.integration
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def test_live_web_proxy_passes_large_uploads():
+    web = os.getenv("WEB_BASE_URL")
+    if not os.getenv("LIVE_QA_API") or not web:
+        pytest.skip("Set LIVE_QA_API and WEB_BASE_URL to a disposable local stack")
+    assert urlsplit(web).hostname in {"localhost", "127.0.0.1"}
+    noise = io.BytesIO()
+    Image.frombytes("RGB", (900, 900), os.urandom(900 * 900 * 3)).save(noise, format="PNG")
+    with httpx2.Client(base_url=web + "/api/", timeout=60) as client:
+        account = client.post(
+            "auth/register",
+            json={
+                "email": f"proxy-{secrets.token_hex(6)}@example.test",
+                "password": secrets.token_urlsafe(24),
+                "displayName": "Proxy",
+            },
+        ).json()
+        headers = {"Authorization": "Bearer " + account["accessToken"]}
+        inspected = client.post(
+            "imports/inspect", headers=headers, files={"file": ("noise.png", noise.getvalue(), "image/png")}
+        )
+        assert len(noise.getvalue()) > 2 * 1024 * 1024
+        assert inspected.status_code == 200, inspected.text[:300]
+
+
 def test_live_accounts_workers_collaboration_and_exports():
     base = os.getenv("LIVE_QA_API")
     if not base:

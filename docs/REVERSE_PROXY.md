@@ -6,6 +6,8 @@ The source Compose stack exposes the web server on `8080` and the backend API on
 
 ### Caddy
 
+The API takes the client address from `X-Forwarded-For` when the connection comes from a loopback or private network, which covers the bundled web proxy and a proxy on the same host or network. Set `FORWARDED_ALLOW_IPS` on the backend service to narrow or extend that list. A proxy in front of the API must accept request bodies up to 11 MB (`client_max_body_size 11m;` in nginx) and wait up to three minutes for a reply.
+
 ```caddyfile
 stickers.example.com {
   encode zstd gzip
@@ -26,6 +28,8 @@ Create one proxy host for `stickers.example.com` pointing to port `8080`, then a
 
 ```nginx
 location /api/ {
+  client_max_body_size 11m;
+  proxy_read_timeout 180s;
   proxy_set_header Host $host;
   proxy_set_header X-Forwarded-Proto $scheme;
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
