@@ -51,4 +51,4 @@ Store these as repository secrets:
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-The Release workflow decodes the keystore, sets `ANDROID_KEYSTORE_PATH`, and builds the signed release APK. A release stops before tagging anything when one of them is missing. Back up the keystore: an APK signed with another key cannot update an existing installation, and that includes the debug APK published with 2.0.0, which has to be uninstalled once.
+The Release workflow decodes the keystore, sets `ANDROID_KEYSTORE_PATH`, and builds the signed release APK. When no keystore is configured it publishes an explicitly named debug APK. A debug APK cannot replace an installation signed with a release key.
