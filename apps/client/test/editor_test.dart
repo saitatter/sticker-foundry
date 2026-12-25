@@ -163,6 +163,72 @@ void main() {
     codec.dispose();
   });
 
+  test('crop shapes mask corners while keeping the center opaque', () async {
+    final source = img.Image(width: 40, height: 40, numChannels: 4);
+    img.fill(source, color: img.ColorRgba8(40, 180, 120, 255));
+    final codec = await editorCodec(Uint8List.fromList(img.encodePng(source)));
+    final frame = (await codec.getNextFrame()).image;
+    for (final shape in [
+      CropShape.circle,
+      CropShape.rounded,
+      CropShape.heart,
+      CropShape.star,
+    ]) {
+      final doc = EditDocument()..cropShape = shape;
+      expect(doc.transformed, isTrue);
+      expect(doc.copy().cropShape, shape);
+      final output = await renderEditorFrame(frame, doc, pixels: 64);
+      final bytes = await output.toByteData(format: ui.ImageByteFormat.png);
+      final pixels = img.decodePng(bytes!.buffer.asUint8List())!;
+      expect(pixels.getPixel(32, 32).a, 255, reason: 'center of $shape');
+      expect(pixels.getPixel(1, 1).a, 0, reason: 'top-left corner of $shape');
+      expect(pixels.getPixel(62, 62).a, 0, reason: 'bottom-right of $shape');
+      output.dispose();
+    }
+    frame.dispose();
+    codec.dispose();
+  });
+
+  test('horizontal and vertical flip mirror the rendered image', () async {
+    final source = img.Image(width: 40, height: 40, numChannels: 4);
+    img.fill(source, color: img.ColorRgba8(0, 0, 0, 255));
+    img.fillRect(
+      source,
+      x1: 0,
+      y1: 0,
+      x2: 19,
+      y2: 19,
+      color: img.ColorRgba8(255, 0, 0, 255),
+    );
+    final codec = await editorCodec(Uint8List.fromList(img.encodePng(source)));
+    final frame = (await codec.getNextFrame()).image;
+
+    final flippedX = await renderEditorFrame(
+      frame,
+      EditDocument()..flipX = true,
+      pixels: 64,
+    );
+    final xBytes = await flippedX.toByteData(format: ui.ImageByteFormat.png);
+    final xPixels = img.decodePng(xBytes!.buffer.asUint8List())!;
+    expect(xPixels.getPixel(48, 16).r, greaterThan(240));
+    expect(xPixels.getPixel(16, 16).r, lessThan(20));
+    flippedX.dispose();
+
+    final flippedY = await renderEditorFrame(
+      frame,
+      EditDocument()..flipY = true,
+      pixels: 64,
+    );
+    final yBytes = await flippedY.toByteData(format: ui.ImageByteFormat.png);
+    final yPixels = img.decodePng(yBytes!.buffer.asUint8List())!;
+    expect(yPixels.getPixel(16, 48).r, greaterThan(240));
+    expect(yPixels.getPixel(16, 16).r, lessThan(20));
+    flippedY.dispose();
+
+    frame.dispose();
+    codec.dispose();
+  });
+
   test(
     'animated effects export all selected frames with preserved timing',
     () async {

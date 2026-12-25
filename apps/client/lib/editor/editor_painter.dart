@@ -5,6 +5,75 @@ import 'package:material_ui/material_ui.dart';
 
 import 'editor_document.dart';
 
+Path cropShapePath(CropShape shape, Rect rect) {
+  switch (shape) {
+    case CropShape.rectangle:
+      return Path()..addRect(rect);
+    case CropShape.circle:
+      return Path()..addOval(rect);
+    case CropShape.rounded:
+      return Path()..addRRect(
+        RRect.fromRectAndRadius(
+          rect,
+          Radius.circular(math.min(rect.width, rect.height) * .22),
+        ),
+      );
+    case CropShape.heart:
+      final w = rect.width, h = rect.height, l = rect.left, t = rect.top;
+      return Path()
+        ..moveTo(l + w * .5, t + h * .28)
+        ..cubicTo(
+          l + w * .5,
+          t + h * .05,
+          l + w * .05,
+          t + h * .02,
+          l + w * .05,
+          t + h * .34,
+        )
+        ..cubicTo(
+          l + w * .05,
+          t + h * .62,
+          l + w * .34,
+          t + h * .78,
+          l + w * .5,
+          t + h * .96,
+        )
+        ..cubicTo(
+          l + w * .66,
+          t + h * .78,
+          l + w * .95,
+          t + h * .62,
+          l + w * .95,
+          t + h * .34,
+        )
+        ..cubicTo(
+          l + w * .95,
+          t + h * .02,
+          l + w * .5,
+          t + h * .05,
+          l + w * .5,
+          t + h * .28,
+        )
+        ..close();
+    case CropShape.star:
+      final cx = rect.center.dx, cy = rect.center.dy;
+      final rx = rect.width / 2, ry = rect.height / 2;
+      final path = Path();
+      for (var i = 0; i < 10; i++) {
+        final angle = -math.pi / 2 + i * math.pi / 5;
+        final factor = i.isEven ? 1.0 : .42;
+        final x = cx + math.cos(angle) * rx * factor;
+        final y = cy + math.sin(angle) * ry * factor;
+        if (i == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      return path..close();
+  }
+}
+
 class MediaPainter extends CustomPainter {
   final ui.Image source;
   final EditDocument doc;
@@ -71,6 +140,9 @@ class MediaPainter extends CustomPainter {
     void original() {
       canvas.save();
       canvas.translate(size.width / 2, size.height / 2);
+      if (doc.flipX || doc.flipY) {
+        canvas.scale(doc.flipX ? -1 : 1, doc.flipY ? -1 : 1);
+      }
       canvas.rotate(doc.rotation * math.pi / 2);
       canvas.translate(-size.width / 2, -size.height / 2);
       canvas.drawImageRect(
@@ -85,6 +157,22 @@ class MediaPainter extends CustomPainter {
     void subject() {
       canvas.saveLayer(rect, Paint());
       original();
+      if (doc.cropShape != CropShape.rectangle) {
+        final cropRect = Rect.fromLTRB(
+          doc.crop.left * size.width,
+          doc.crop.top * size.height,
+          doc.crop.right * size.width,
+          doc.crop.bottom * size.height,
+        );
+        canvas.drawPath(
+          Path.combine(
+            PathOperation.difference,
+            Path()..addRect(rect),
+            cropShapePath(doc.cropShape, cropRect),
+          ),
+          Paint()..blendMode = BlendMode.clear,
+        );
+      }
       if (doc.lasso.isNotEmpty) {
         final keep = Path();
         for (final loop in doc.lasso) {
@@ -252,16 +340,22 @@ class MediaPainter extends CustomPainter {
         doc.crop.right * size.width,
         doc.crop.bottom * size.height,
       );
+      final shape = cropShapePath(doc.cropShape, crop);
       canvas.drawPath(
-        Path.combine(
-          PathOperation.difference,
-          Path()..addRect(rect),
-          Path()..addRect(crop),
-        ),
+        Path.combine(PathOperation.difference, Path()..addRect(rect), shape),
         Paint()..color = Colors.black54,
       );
-      canvas.drawRect(
-        crop,
+      if (doc.cropShape != CropShape.rectangle) {
+        canvas.drawRect(
+          crop,
+          Paint()
+            ..color = Colors.white38
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1,
+        );
+      }
+      canvas.drawPath(
+        shape,
         Paint()
           ..color = Colors.white
           ..style = PaintingStyle.stroke

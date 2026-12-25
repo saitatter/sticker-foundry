@@ -85,7 +85,8 @@ extension _EditorPanel on _ImageEditorState {
         const Text(
           'Drag a corner to crop, or drag inside the frame to move it.',
         ),
-        Row(
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             IconButton(
               tooltip: 'Rotate left',
@@ -99,16 +100,51 @@ extension _EditorPanel on _ImageEditorState {
                   change(() => doc.rotation = (doc.rotation + 1) % 4),
               icon: const Icon(Icons.rotate_right),
             ),
+            IconButton(
+              tooltip: 'Flip horizontal',
+              isSelected: doc.flipX,
+              onPressed: () => change(() => doc.flipX = !doc.flipX),
+              icon: const Icon(Icons.flip),
+            ),
+            IconButton(
+              tooltip: 'Flip vertical',
+              isSelected: doc.flipY,
+              onPressed: () => change(() => doc.flipY = !doc.flipY),
+              icon: Transform.rotate(
+                angle: math.pi / 2,
+                child: const Icon(Icons.flip),
+              ),
+            ),
             TextButton(
               onPressed: () =>
                   change(() => doc.crop = const Rect.fromLTWH(.1, .1, .8, .8)),
               child: const Text('Square'),
             ),
             TextButton(
-              onPressed: () =>
-                  change(() => doc.crop = const Rect.fromLTWH(0, 0, 1, 1)),
+              onPressed: () => change(() {
+                doc.crop = const Rect.fromLTWH(0, 0, 1, 1);
+                doc.cropShape = CropShape.rectangle;
+              }),
               child: const Text('Reset crop'),
             ),
+          ],
+        ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            for (final entry in const [
+              (CropShape.rectangle, 'Rectangle'),
+              (CropShape.circle, 'Circle'),
+              (CropShape.rounded, 'Rounded'),
+              (CropShape.heart, 'Heart'),
+              (CropShape.star, 'Star'),
+            ])
+              ChoiceChip(
+                label: Text(entry.$2),
+                selected: doc.cropShape == entry.$1,
+                onSelected: (_) => change(() => doc.cropShape = entry.$1),
+              ),
           ],
         ),
       ],

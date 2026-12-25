@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
 
+enum CropShape { rectangle, circle, rounded, heart, star }
+
 class InkStroke {
   final List<Offset> points;
   final double width;
@@ -38,7 +40,9 @@ class TextLayer {
 
 class EditDocument {
   int rotation = 0;
+  bool flipX = false, flipY = false;
   Rect crop = const Rect.fromLTWH(0, 0, 1, 1);
+  CropShape cropShape = CropShape.rectangle;
   double brightness = 0,
       contrast = 1,
       saturation = 1,
@@ -63,7 +67,10 @@ class EditDocument {
   List<List<Offset>> lasso = [];
   EditDocument copy() => EditDocument()
     ..rotation = rotation
+    ..flipX = flipX
+    ..flipY = flipY
     ..crop = crop
+    ..cropShape = cropShape
     ..brightness = brightness
     ..contrast = contrast
     ..saturation = saturation
@@ -90,7 +97,10 @@ class EditDocument {
     ..lasso = lasso.map((loop) => [...loop]).toList();
   bool get transformed =>
       rotation != 0 ||
+      flipX ||
+      flipY ||
       crop != const Rect.fromLTWH(0, 0, 1, 1) ||
+      cropShape != CropShape.rectangle ||
       brightness != 0 ||
       contrast != 1 ||
       saturation != 1 ||
