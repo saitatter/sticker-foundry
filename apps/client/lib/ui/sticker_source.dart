@@ -39,12 +39,16 @@ class StickerInput {
   final EditorRecipe? recipe;
   final bool textOnly;
   final bool isVideo;
+
+  /// Called once the file was saved or skipped, but not after a failure.
+  final Future<void> Function()? onHandled;
   StickerInput(
     this.name,
     this.read,
     this.length, {
     this.recipe,
     this.textOnly = false,
+    this.onHandled,
     bool? isVideo,
   }) : isVideo = isVideo ?? isVideoFileName(name);
   Future<Uint8List> bytes() async {
