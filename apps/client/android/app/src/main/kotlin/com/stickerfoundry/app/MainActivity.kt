@@ -3,6 +3,7 @@ package com.stickerfoundry.app
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import com.stickerfoundry.app.data.LocalDatabase
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -15,8 +16,20 @@ import java.util.zip.ZipInputStream
 class MainActivity : FlutterActivity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val folders by lazy { FolderImportBridge(this) }
+    private val shares by lazy { ShareIntentBridge(this) }
     private var importResult: MethodChannel.Result? = null
     private val authority = BuildConfig.CONTENT_PROVIDER_AUTHORITY
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        shares.onIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        shares.onIntent(intent)
+    }
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         preferHighestRefreshRate()
@@ -35,10 +48,14 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
-        MethodChannel(engine.dartExecutor.binaryMessenger, "com.stickerfoundry.app/native").setMethodCallHandler { call, result ->
+        val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "com.stickerfoundry.app/native")
+        shares.attach(channel)
+        channel.setMethodCallHandler { call, result ->
             val args = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
             if (folders.handles(call.method)) {
                 folders.handle(call, result)
+            } else if (shares.handles(call.method)) {
+                shares.handle(call, result)
             } else if (call.method == "importPack" || call.method == "openWhatsApp") {
                 val pkg = if (args["business"] == true) "com.whatsapp.w4b" else "com.whatsapp"
                 try {

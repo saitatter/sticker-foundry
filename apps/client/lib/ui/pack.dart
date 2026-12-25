@@ -89,6 +89,17 @@ class _PackScreenState extends State<PackScreen> {
           latestActivity = null;
           failure = null;
         });
+        if (edit &&
+            s.pendingSharePackId == widget.id &&
+            s.pendingShared.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted &&
+                s.pendingSharePackId == widget.id &&
+                s.pendingShared.isNotEmpty) {
+              upload(fromShare: true);
+            }
+          });
+        }
       }
     } catch (e) {
       if (mounted) setState(() => failure = userMessage(e));

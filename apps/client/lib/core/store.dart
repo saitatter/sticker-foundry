@@ -20,6 +20,8 @@ class FoundryStore extends ChangeNotifier {
   late FoundryApi api;
   Json? user;
   RecoveredPhoto? recoveredPhoto;
+  List<SharedMediaItem> pendingShared = [];
+  String? pendingSharePackId;
   List<Json> packs = [], publicPacks = [], teams = [], jobs = [];
   Map<String, Json> cached = {};
   final Map<String, Uint8List> images = {};
@@ -112,8 +114,31 @@ class FoundryStore extends ChangeNotifier {
       prefs,
       user == null ? null : scope,
     );
+    NativeBridge.listenSharedItems(checkSharedItems);
+    await checkSharedItems();
     initialized = true;
     notifyListeners();
+  }
+
+  Future<void> checkSharedItems() async {
+    try {
+      final incoming = await NativeBridge.consumeSharedItems();
+      if (incoming.isEmpty) return;
+      pendingShared = [...pendingShared, ...incoming];
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> clearSharedItems() async {
+    final hadShared = pendingShared.isNotEmpty || pendingSharePackId != null;
+    pendingShared = [];
+    pendingSharePackId = null;
+    if (hadShared) {
+      try {
+        await NativeBridge.clearSharedItems();
+      } catch (_) {}
+      notifyListeners();
+    }
   }
 
   Future<void> persist() async {
@@ -165,6 +190,7 @@ class FoundryStore extends ChangeNotifier {
 
   Future<void> signOut() async {
     await clearPhotoRecovery();
+    await clearSharedItems();
     try {
       await api.request(
         'auth/logout',

@@ -1,6 +1,34 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+class SharedMediaItem {
+  final String id, name, mimeType;
+  final int size;
+  const SharedMediaItem({
+    required this.id,
+    required this.name,
+    required this.mimeType,
+    required this.size,
+  });
+  bool get isWastickers => name.toLowerCase().endsWith('.wastickers');
+  bool get isVideo {
+    final lower = name.toLowerCase();
+    return mimeType.startsWith('video/') ||
+        lower.endsWith('.mp4') ||
+        lower.endsWith('.mov') ||
+        lower.endsWith('.webm') ||
+        lower.endsWith('.m4v') ||
+        lower.endsWith('.mkv');
+  }
+
+  factory SharedMediaItem.fromMap(Map<Object?, Object?> raw) => SharedMediaItem(
+    id: '${raw['id'] ?? ''}',
+    name: '${raw['name'] ?? 'shared.png'}',
+    mimeType: '${raw['mimeType'] ?? 'application/octet-stream'}',
+    size: (raw['size'] as num?)?.toInt() ?? 0,
+  );
+}
+
 class NativeBridge {
   static Future<void> removePack(String id) async {
     if (android) await channel.invokeMethod('removePack', {'id': id});
@@ -9,6 +37,43 @@ class NativeBridge {
   static const channel = MethodChannel('com.stickerfoundry.app/native');
   static bool get android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static void listenSharedItems(Future<void> Function() onAvailable) {
+    if (!android) return;
+    channel.setMethodCallHandler((call) async {
+      if (call.method == 'sharedItemsAvailable') {
+        await onAvailable();
+      }
+    });
+  }
+
+  static Future<List<SharedMediaItem>> consumeSharedItems() async {
+    if (!android) return const [];
+    final raw = await channel.invokeMethod<List<Object?>>('consumeSharedItems');
+    if (raw == null) return const [];
+    return [
+      for (final entry in raw)
+        if (entry is Map) SharedMediaItem.fromMap(entry),
+    ];
+  }
+
+  static Future<Uint8List> readSharedItem(String id) async {
+    if (!android) {
+      throw StateError('Shared items are only available on Android.');
+    }
+    final bytes = await channel.invokeMethod<Uint8List>('readSharedItem', {
+      'id': id,
+    });
+    if (bytes == null) {
+      throw StateError('Shared file is no longer available.');
+    }
+    return bytes;
+  }
+
+  static Future<void> clearSharedItems() async {
+    if (android) await channel.invokeMethod('clearSharedItems');
+  }
+
   static Future<void> installPack(
     Map<String, dynamic> pack,
     Uint8List zip,

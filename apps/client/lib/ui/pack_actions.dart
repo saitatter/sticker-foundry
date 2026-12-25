@@ -16,6 +16,7 @@ extension _PackActions on _PackScreenState {
     String? replace,
     bool tray = false,
     bool resumePhoto = false,
+    bool fromShare = false,
   }) async {
     if (replace == null && !tray && objects(pack!['stickers']).length >= 30) {
       s.error = 'A pack can contain at most 30 stickers.';
@@ -25,7 +26,24 @@ extension _PackActions on _PackScreenState {
     final scope = s.scope;
     List<StickerInput> files;
     try {
-      if (resumePhoto) {
+      if (fromShare) {
+        final shared = List<SharedMediaItem>.of(
+          s.pendingShared.where((item) => !item.isWastickers),
+        );
+        s.pendingShared = [];
+        s.pendingSharePackId = null;
+        s.changed();
+        if (shared.isEmpty) return;
+        files = [
+          for (final item in shared)
+            StickerInput(
+              item.name,
+              () => NativeBridge.readSharedItem(item.id),
+              () async => item.size,
+              isVideo: item.isVideo,
+            ),
+        ];
+      } else if (resumePhoto) {
         final recovered = s.recoveredPhoto;
         if (recovered == null || recovered.packId != widget.id) return;
         files = recovered.files.map(StickerInput.photo).toList();

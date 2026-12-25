@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/api.dart';
+import '../core/native_bridge.dart';
 import '../core/store.dart';
 import 'auth_screens.dart';
 import 'common.dart';
@@ -325,6 +326,82 @@ class _HomeState extends State<Home> {
     });
   }
 
+  Future<void> handleSharedItems() async {
+    if (s.pendingShared.isEmpty || s.offline || s.busy) return;
+    final archive = s.pendingShared.where((item) => item.isWastickers).toList();
+    if (archive.isNotEmpty) {
+      final item = archive.first;
+      await s.run(() async {
+        final bytes = await NativeBridge.readSharedItem(item.id);
+        final pack = await importWastickersArchive(s, bytes, item.name);
+        await s.clearSharedItems();
+        if (mounted) context.go('/app/packs/${pack['id']}/stickers');
+      });
+      return;
+    }
+    final hasVideo = s.pendingShared.any((item) => item.isVideo);
+    final targets = s.packs
+        .where(
+          (p) =>
+              p['canEdit'] == true &&
+              (!hasVideo || p['isAnimated'] == true) &&
+              ((p['stickerCount'] as int?) ?? 0) < 30,
+        )
+        .toList();
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text(
+          hasVideo
+              ? 'Add shared video to animated pack'
+              : 'Add shared media to pack',
+        ),
+        children: [
+          for (final p in targets)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, p['id'] as String),
+              child: Text(
+                '${p['name']} (${p['stickerCount'] ?? 0}/30${p['isAnimated'] == true ? ' · Animated' : ''})',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, '__new__'),
+            child: const Row(
+              children: [
+                Icon(Icons.add, size: 18),
+                SizedBox(width: 8),
+                Text('Create new pack'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == '__new__') {
+      final data = await formDialog(
+        context,
+        'Create pack',
+        {'name': 'Name', 'publisher': 'Publisher'},
+        values: {'isAnimated': hasVideo},
+        flags: ['isPublic', 'requiresApproval', 'isAnimated'],
+      );
+      if (data == null || !mounted) return;
+      if (hasVideo) data['isAnimated'] = true;
+      await s.run(() async {
+        final p = object(
+          await s.api.request('packs', method: 'POST', data: data),
+        );
+        await s.refresh();
+        s.pendingSharePackId = p['id'] as String;
+        if (mounted) context.go('/app/packs/${p['id']}/stickers');
+      });
+      return;
+    }
+    s.pendingSharePackId = choice;
+    context.go('/app/packs/$choice/stickers');
+  }
+
   @override
   Widget build(BuildContext context) =>
       ListenableBuilder(listenable: s, builder: (_, _) => content(context));
@@ -350,6 +427,28 @@ class _HomeState extends State<Home> {
               : SettingsScreen(store: s, section: widget.settingsSection))
         : Column(
             children: [
+              if (tab == 0 && s.pendingShared.isNotEmpty && !s.offline)
+                MaterialBanner(
+                  content: Text(
+                    s.pendingShared.any((item) => item.isWastickers)
+                        ? 'A shared .wastickers pack is ready to import.'
+                        : '${s.pendingShared.length} shared ${s.pendingShared.length == 1 ? 'file is' : 'files are'} ready to add to a pack.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => s.clearSharedItems(),
+                      child: const Text('Discard'),
+                    ),
+                    TextButton(
+                      onPressed: handleSharedItems,
+                      child: Text(
+                        s.pendingShared.any((item) => item.isWastickers)
+                            ? 'Import pack'
+                            : 'Choose pack',
+                      ),
+                    ),
+                  ],
+                ),
               if (tab == 0 && s.recoveredPhoto != null)
                 MaterialBanner(
                   content: const Text(
