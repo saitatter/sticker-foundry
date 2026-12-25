@@ -1,8 +1,10 @@
 import base64
 import hashlib
 import io
+import json
 import shutil
 import subprocess
+import zipfile
 
 import pytest
 from foundry.config import get_settings
@@ -93,7 +95,6 @@ def test_cutout_preview_runs_removal_and_validates_inputs(client, owner):
 
 
 def test_video_conversion_validates_and_converts_clips(client, owner, monkeypatch):
-    import json
     from pathlib import Path
 
     _, headers = owner
@@ -176,8 +177,6 @@ def test_a_ten_second_clip_becomes_an_animated_sticker(client, owner, tmp_path):
 
 
 def test_wastickers_export_and_import_roundtrip_and_safety(client, owner):
-    import zipfile
-
     _, headers = owner
     pack = client.post(
         "/api/packs",
@@ -245,3 +244,56 @@ def test_wastickers_export_and_import_roundtrip_and_safety(client, owner):
         files={"file": ("mixed.wastickers", mixed_buf.getvalue(), "application/octet-stream")},
     )
     assert mixed.status_code == 400 and "mix" in mixed.json()["message"]
+
+
+def sticker_archive(**extra):
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        for index in range(3):
+            archive.writestr(f"{index}.webp", image_bytes(index))
+        for name, content in extra.items():
+            archive.writestr(name.replace("_", "."), content)
+    return output.getvalue()
+
+
+def import_archive(client, headers, content):
+    return client.post(
+        "/api/imports/wastickers",
+        headers=headers,
+        files={"file": ("my pack.wastickers", content, "application/octet-stream")},
+    )
+
+
+@pytest.mark.parametrize("damage", ["checksum", "encrypted", "compression"])
+def test_unreadable_wastickers_archives_are_rejected(client, owner, damage):
+    content = bytearray(sticker_archive())
+    central = content.find(b"PK\x01\x02")
+    if damage == "checksum":
+        content[60] ^= 0xFF
+    elif damage == "encrypted":
+        content[6] |= 1
+        content[central + 8] |= 1
+    else:
+        content[8] = content[central + 10] = 99
+    response = import_archive(client, owner[1], bytes(content))
+    assert response.status_code == 400 and "damaged" in response.json()["message"]
+
+
+@pytest.mark.parametrize(
+    "document", ["[]", "{", '{"sticker_packs": {"a": 1}}', '{"sticker_packs": [{"stickers": 5}]}']
+)
+def test_unusable_wastickers_metadata_is_ignored(client, owner, document):
+    response = import_archive(client, owner[1], sticker_archive(contents_json=document))
+    assert response.status_code == 201, response.text
+    assert response.json()["name"] == "my pack" and response.json()["publisher"] == "Owner"
+
+
+def test_wastickers_text_is_cleaned_before_it_is_stored(client, owner):
+    stickers = [{"image_file": "0.webp", "emojis": ["x" * 5000, "\U0001f389"]}]
+    document = json.dumps({"sticker_packs": [{"name": "ignored", "stickers": stickers}]})
+    response = import_archive(
+        client, owner[1], sticker_archive(contents_json=document, title_txt="My\0 Pack\nsecond line")
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["name"] == "My Pack"
+    assert response.json()["stickers"][0]["emojis"] == ["\U0001f389"]

@@ -2,7 +2,9 @@
 
 import io
 import json
+import unicodedata
 import zipfile
+import zlib
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,6 +21,7 @@ MAX_WASTICKERS_BYTES = 20 * 1024 * 1024
 MAX_WASTICKERS_UNCOMPRESSED = 32 * 1024 * 1024
 MAX_WASTICKERS_ENTRIES = 64
 MAX_TEXT_BYTES = 16 * 1024
+MAX_EMOJI_LENGTH = 32
 
 
 def validate_wastickers_upload(file) -> bytes:
@@ -61,9 +64,13 @@ def _read_archive(content: bytes) -> dict[str, bytes]:
                 continue
             if info.file_size > MAX_WASTICKERS_UNCOMPRESSED:
                 fail(400, "Archive entry is too large")
-            with archive.open(info) as member:
-                remaining = MAX_WASTICKERS_UNCOMPRESSED - total_size
-                chunk = member.read(remaining + 1)
+            remaining = MAX_WASTICKERS_UNCOMPRESSED - total_size
+            try:
+                with archive.open(info) as member:
+                    chunk = member.read(remaining + 1)
+            except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError):
+                # Damaged, encrypted (RuntimeError) or compressed in an unknown way (NotImplementedError).
+                fail(400, "Archive is damaged, encrypted or uses an unsupported compression")
             if len(chunk) > remaining:
                 fail(400, "Archive exceeds the maximum uncompressed size")
             total_size += len(chunk)
@@ -71,50 +78,66 @@ def _read_archive(content: bytes) -> dict[str, bytes]:
     return entries
 
 
-def _clean_text(raw: bytes | None, fallback: str) -> str:
-    if not raw or len(raw) > MAX_TEXT_BYTES:
-        return fallback[:128]
-    text = raw.decode("utf-8", errors="ignore").strip().splitlines()
-    return (text[0].strip() if text else fallback)[:128] or fallback[:128]
+def _storable(text: str) -> bool:
+    """Control characters and lone surrogates cannot be stored in PostgreSQL text."""
+    return not any(unicodedata.category(char) in {"Cc", "Cs"} for char in text)
+
+
+def _clean_name(value, fallback: str) -> str:
+    """The first line of a pack or author name, without control characters the database rejects."""
+    lines = value.strip().splitlines() if isinstance(value, str) else []
+    text = "".join(char for char in lines[0] if _storable(char)).strip() if lines else ""
+    return (text or fallback)[:128]
+
+
+def _read_text(raw: bytes) -> str:
+    return raw.decode("utf-8", errors="ignore") if len(raw) <= MAX_TEXT_BYTES else ""
+
+
+def _pack_document(raw: bytes) -> dict:
+    """The first pack described by contents.json, or nothing when the file is not usable."""
+    if len(raw) > 256 * 1024:
+        return {}
+    try:
+        document = json.loads(raw)
+    except (ValueError, RecursionError):
+        return {}
+    packs = document.get("sticker_packs") if isinstance(document, dict) else None
+    return packs[0] if isinstance(packs, list) and packs and isinstance(packs[0], dict) else {}
+
+
+def _emoji_map(document: dict) -> dict[str, list[str]]:
+    result = {}
+    items = document.get("stickers")
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("image_file"), str):
+            continue
+        values = item.get("emojis")
+        emojis = [
+            value
+            for value in (values if isinstance(values, list) else [])
+            if isinstance(value, str)
+            and value.strip()
+            and len(value) <= MAX_EMOJI_LENGTH
+            and _storable(value)
+        ][:3]
+        if emojis:
+            result[item["image_file"].lower()] = emojis
+    return result
 
 
 def _extract_metadata(
     entries: dict[str, bytes], filename: str, user: User
 ) -> tuple[str, str, dict[str, list[str]]]:
     lower_map = {name.lower(): name for name in entries}
-    fallback_name = Path(filename).stem.strip() or "Imported Pack"
-    fallback_author = (user.display_name or user.email.split("@")[0] or "Sticker Foundry").strip()
-    emoji_map: dict[str, list[str]] = {}
-    name = fallback_name
-    author = fallback_author
-
-    if "contents.json" in lower_map:
-        raw = entries[lower_map["contents.json"]]
-        if len(raw) <= 256 * 1024:
-            try:
-                parsed = json.loads(raw.decode("utf-8"))
-                packs = parsed.get("sticker_packs") or []
-                if packs and isinstance(packs[0], dict):
-                    first = packs[0]
-                    if isinstance(first.get("name"), str) and first["name"].strip():
-                        name = first["name"].strip()[:128]
-                    if isinstance(first.get("publisher"), str) and first["publisher"].strip():
-                        author = first["publisher"].strip()[:128]
-                    for item in first.get("stickers") or []:
-                        if isinstance(item, dict) and isinstance(item.get("image_file"), str):
-                            emojis = [
-                                e for e in (item.get("emojis") or []) if isinstance(e, str) and e.strip()
-                            ][:3]
-                            if emojis:
-                                emoji_map[item["image_file"].lower()] = emojis
-            except (UnicodeDecodeError, json.JSONDecodeError, TypeError):
-                pass
-
+    document = _pack_document(entries[lower_map["contents.json"]]) if "contents.json" in lower_map else {}
+    name = _clean_name(document.get("name"), _clean_name(Path(filename).stem, "Imported Pack"))
+    author = _clean_name(document.get("publisher"), user.display_name)
     if "title.txt" in lower_map:
-        name = _clean_text(entries[lower_map["title.txt"]], name)
+        name = _clean_name(_read_text(entries[lower_map["title.txt"]]), name)
     if "author.txt" in lower_map:
-        author = _clean_text(entries[lower_map["author.txt"]], author)
-    return name, author, emoji_map
+        author = _clean_name(_read_text(entries[lower_map["author.txt"]]), author)
+    return name, author, _emoji_map(document)
 
 
 def import_wastickers(db: Session, user: User, content: bytes, *, filename: str = "pack.wastickers"):
