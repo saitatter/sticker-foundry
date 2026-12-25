@@ -20,7 +20,7 @@ Download a build from [GitHub Releases](https://github.com/saitatter/sticker-fou
 
 | Platform | Release asset |
 | --- | --- |
-| Android | `sticker-foundry-android.apk`, or the explicitly named `sticker-foundry-android-debug.apk` when release signing is unavailable |
+| Android | `sticker-foundry-android.apk` |
 | Windows | `sticker-foundry-windows.zip` |
 | Linux | `sticker-foundry-linux.tar.gz` |
 | Web | Served by the Docker web service; `sticker-foundry-web.tar.gz` is also available |
