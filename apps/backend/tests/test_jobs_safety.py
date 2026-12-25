@@ -1,3 +1,4 @@
+import pytest
 from foundry.db import session_factory
 from foundry.jobs import job_data
 from foundry.models import MediaJob
@@ -24,6 +25,24 @@ def test_cancelled_jobs_cannot_write_and_are_owned(client, owner):
         assert current.status == "CANCELLED"
         assert current.attempts == 0
         assert "payload" not in job_data(current)
+
+
+@pytest.mark.parametrize(("error", "attempts"), [(None, 1), (OSError("disk"), 3)])
+def test_only_temporary_job_failures_are_retried(client, owner, monkeypatch, error, attempts):
+    _, headers = owner
+    pack = client.post("/api/packs", headers=headers, json={"name": "Jobs", "publisher": "QA"}).json()
+    if error:
+
+        def unavailable(*args, **kwargs):
+            raise error
+
+        monkeypatch.setattr("foundry.media.apply_upload", unavailable)
+    job = client.post(
+        f"/api/packs/{pack['id']}/stickers/jobs",
+        headers=headers,
+        files={"file": ("bad.png", b"invalid", "image/png")},
+    ).json()
+    assert (job["status"], job["attempts"]) == ("FAILED", attempts)
 
 
 def test_readiness_metrics_and_audit_csv(client, owner):
