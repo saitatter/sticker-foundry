@@ -28,6 +28,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 - **Dependency audit passes:** temporarily ignore CVE-2026-137940 in Pillow, which has no fixed release and affects `ImageMath`, unused here.
 - **Keep phone testing separate:** install an optional QA debug app beside the normal app, with its own data and WhatsApp provider identity.
 - **Build with current Flutter:** update the client toolchain and workflows to Flutter 3.50.4 and Dart 3.14.4 with refreshed client packages.
+- **Refreshed server dependencies:** update boto3, FastAPI, pydantic-settings, python-multipart, pytest and setup-uv.
 
 ### Docs
 
