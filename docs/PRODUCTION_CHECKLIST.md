@@ -1,6 +1,6 @@
 # Production checklist
 
-- Fresh database and storage, unique secrets, HTTPS and explicit CORS origins.
+- Fresh database and storage, or a backed-up installation from 2.0.0; unique secrets, HTTPS and explicit CORS origins.
 - Register the initial administrator first; configure registration policy.
 - Persist and back up PostgreSQL, Redis and media. Test restoration separately.
 - Confirm `/api/health/ready` sees Redis and media/export/email workers.

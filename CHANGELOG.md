@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Create stickers from photos, text or existing packs, cut them out by hand or automatically, import image folders and arrange packs with live drag previews.
+Create stickers from photos, text or existing packs, cut them out by hand or automatically, import image folders and arrange packs with live drag previews. This version no longer includes a macOS app. Databases from 2.0.0 are upgraded in place when the server starts, so back up first.
 
 ### Features
 
@@ -63,6 +63,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 ### Docs
 
 - **Find the server download:** use the published `sticker-foundry-server-package.tar.gz` archive name in the installation guide.
+- **See the app before installing:** the README now has screenshots, a feature overview, download and upgrade notes, and quick answers to common problems.
 
 ## 2.0.0 - 2026-10-28
 
