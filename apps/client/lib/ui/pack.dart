@@ -453,7 +453,8 @@ class _PackScreenState extends State<PackScreen> {
                   )) {
                     await s.run(() async {
                       await s.api.request(base, method: 'DELETE');
-                      await s.sync();
+                      await s.removeCachedPack(widget.id);
+                      await s.refresh();
                       if (context.mounted) context.go('/');
                     });
                   }
