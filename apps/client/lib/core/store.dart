@@ -273,6 +273,43 @@ class FoundryStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const discoverPageSize = 60;
+  bool morePublicPacks = false;
+  int _discovery = 0;
+
+  /// Loads public packs, or adds the next page of the same search with [more].
+  Future<void> discover({
+    String query = '',
+    String show = 'all',
+    String sort = 'updated',
+    bool more = false,
+  }) async {
+    final request = ++_discovery;
+    final previous = more ? publicPacks : <Json>[];
+    // One pack beyond the page tells whether another page follows.
+    final uri = Uri(
+      path: 'public/packs',
+      queryParameters: {
+        if (query.trim().isNotEmpty) 'q': query.trim(),
+        'show': show,
+        'sort': sort,
+        'limit': '${discoverPageSize + 1}',
+        'offset': '${previous.length}',
+      },
+    );
+    final rows = objects(await api.request('$uri', auth: false));
+    if (request != _discovery) return;
+    final known = previous.map((pack) => pack['id']).toSet();
+    morePublicPacks = rows.length > discoverPageSize;
+    publicPacks = [
+      ...previous,
+      ...rows
+          .take(discoverPageSize)
+          .where((pack) => !known.contains(pack['id'])),
+    ];
+    notifyListeners();
+  }
+
   Future<Json> pack(String id) async {
     if (offline && cached.containsKey(id)) return cached[id]!;
     try {
