@@ -199,7 +199,7 @@ def logout(request: Request, response: Response, payload: Refresh = Refresh(), d
 @router.patch("/password")
 def change_password(payload: ChangePassword, user: User = Depends(current_user), db: Session = db_dependency):
     if not check_password(payload.currentPassword, user.password_hash):
-        fail(401, "Current password is incorrect")
+        fail(403, "Current password is incorrect")
     user.password_hash = hash_password(payload.newPassword)
     db.execute(
         update(UserSession)

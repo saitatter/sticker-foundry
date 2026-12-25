@@ -41,7 +41,7 @@ def test_password_change_and_owned_session_revocation(client, owner):
             headers=headers,
             json={"currentPassword": "bad", "newPassword": "updated-pass"},
         ).status_code
-        == 401
+        == 403
     )
     assert (
         client.patch(
