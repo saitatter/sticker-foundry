@@ -1,36 +1,85 @@
-# Sticker Foundry
+<p align="center">
+  <img src="assets/brand/sticker-foundry-icon.png" alt="Sticker Foundry" width="120">
+</p>
 
-Self-hosted sticker management with a shared Flutter interface and a Python backend. Create static and animated packs, edit directly on the image, collaborate with your team and keep packs available offline. Android imports packs into WhatsApp through its native sticker provider.
+<h1 align="center">Sticker Foundry</h1>
 
-## What you can do
+<p align="center">
+  <strong>A self-hosted workspace for making, organizing and sharing sticker packs.</strong><br>
+  Create static and animated stickers, edit them on the image, work with your team and add packs to WhatsApp on Android.
+</p>
 
-- **Create and edit:** upload PNG/GIF media individually or in batches, crop and rotate, add text, adjust effects and edit sticker metadata.
-- **Cut out:** draw a freehand outline, or let a server with the AI option cut out the person and add a white sticker border.
-- **Choose your source:** use the add-sticker panel for a photo, selfie, gallery image, file, compatible sticker from your library or a text-only sticker. Camera options depend on device support; animated packs require animated images.
-- **Import existing sticker files:** use the folder-import icon in your library to preview WebP and other images, skip identical files and create separate static/animated packs. On Android, choose an accessible sticker-media folder or copy files to Downloads; WhatsApp does not expose its entire collection to other apps.
-- **Organize your library:** search, filter, rename and clone packs; copy or move stickers between them.
-- **Arrange a pack:** keep its tray icon centered above a numbered grid, add images from empty slots and hold and drag stickers to preview their new order live. The order saves on release. The phone layout uses three columns; desktop adapts to the available width.
-- **Collaborate safely:** use teams, invitations, roles, comments, review approvals and public sharing.
-- **Export and take offline:** validate pack readiness, download ZIP archives, cache packs per server/account and import static or animated packs into WhatsApp on Android.
-- **Manage your instance:** configure registration, quotas and processing, review activity and audit entries, reset passwords and revoke individual or all sessions.
+<p align="center">
+  <a href="https://github.com/saitatter/sticker-foundry/actions/workflows/tests.yml"><img src="https://github.com/saitatter/sticker-foundry/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
+  <a href="https://github.com/saitatter/sticker-foundry/releases"><img src="https://img.shields.io/github/v/release/saitatter/sticker-foundry?label=release&color=00696e" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20Linux%20%7C%20Web-2563eb" alt="Platforms">
+  <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-3.50.4-02569B?logo=flutter&logoColor=white" alt="Flutter 3.50.4"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white" alt="Python 3.13"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a" alt="License: MIT"></a>
+</p>
 
-## Install the app
+<p align="center">
+  <a href="https://github.com/saitatter/sticker-foundry/releases/latest"><strong>Download Latest Release</strong></a> ·
+  <a href="CHANGELOG.md">What's New</a> ·
+  <a href="docs/DEPLOY_SERVER.md">Server Guide</a>
+</p>
 
-Download a build from [GitHub Releases](https://github.com/saitatter/sticker-foundry/releases/latest), then connect it to your server's API URL, for example `https://stickers.example.com/api/`.
+<p align="center">
+  <img src="docs/screenshots/pack.png" alt="A sticker pack with its tray icon and numbered sticker grid" width="100%">
+</p>
+
+---
+
+## Why Sticker Foundry?
+
+- **From any source** - Start with a photo, selfie, file, video clip, plain text or a sticker you already have.
+- **A real editor** - Crop, cut out, draw, add text and emoji, adjust colors and outline, with undo and a before/after view.
+- **Clean cutouts** - Draw around the subject by hand, or let a server with the AI option cut out the person for you.
+- **Ready for WhatsApp** - Packs are checked before export, then imported on Android as static or animated stickers.
+- **Made for teams** - Share packs with roles, invitations, comments and review approvals, or publish them for everyone.
+- **Your server, your files** - Host it yourself with Docker and keep packs available offline on your devices.
+
+---
+
+## Inside the App
+
+### Edit on the image
+Every tool works directly on the sticker. Cut freehand with a magnifier, crop to a shape, style text, place emoji and refine edges with Erase and Restore.
+
+![Sticker editor with the tools on the left and a cat sticker on a transparent canvas](docs/screenshots/editor.png)
+
+### Start from anything
+Pick an image, take a photo, reuse a sticker from your library or begin with text only. Animated packs also accept MP4, MOV and WebM clips.
+
+![Panel with the available sticker sources](docs/screenshots/sources.png)
+
+### Keep packs in order
+Search, filter, sort and clone packs, and copy or move stickers between them. Import folders of existing stickers or `.wastickers` files; identical files are skipped in folder imports.
+
+![Library with sticker packs](docs/screenshots/library.png)
+
+### Arrange on your phone
+Hold and drag a sticker to preview the new order live. It saves when you let go.
+
+<p align="center">
+  <img src="docs/screenshots/pack-phone.png" alt="The same pack in the three-column phone layout" width="300">
+</p>
+
+---
+
+## Download & Install
+
+Get the latest build from the **[Releases page](https://github.com/saitatter/sticker-foundry/releases/latest)**, then connect it to your server's API URL, for example `https://stickers.example.com/api/`:
 
 | Platform | Release asset |
 | --- | --- |
-| Android | `sticker-foundry-android.apk`, or the explicitly named `sticker-foundry-android-debug.apk` when release signing is unavailable |
-| Windows | `sticker-foundry-windows.zip` |
-| Linux | `sticker-foundry-linux.tar.gz` |
-| Web | Served by the Docker web service; `sticker-foundry-web.tar.gz` is also available |
-| Server | `sticker-foundry-server-package.tar.gz` includes the source and Docker deployment files |
+| **Android** | `sticker-foundry-android.apk`, or `sticker-foundry-android-debug.apk` when release signing is unavailable |
+| **Windows** (`x64`) | `sticker-foundry-windows.zip` |
+| **Linux** (`x64`) | `sticker-foundry-linux.tar.gz` |
+| **Web** | Served by the Docker web service, or `sticker-foundry-web.tar.gz` |
+| **Server** | `sticker-foundry-server-package.tar.gz` with the source and Docker files |
 
-Flutter also includes macOS and iOS targets, but releases do not distribute prebuilt apps for them. WhatsApp import is Android-only. AI background removal requires the optional service; threshold removal works without a model.
-
-## Compatibility
-
-**Version 2 is a fresh installation baseline.** The Python backend and Flutter client do not support databases or clients from earlier major versions. Use a new database and separate media storage; retain the old installation and its backups independently. There is no automatic data upgrade from version 1. See the [deployment guide](docs/DEPLOY_SERVER.md) before switching a running instance.
+There are no prebuilt macOS or iOS apps. WhatsApp import works on Android only.
 
 ## Run the server
 
@@ -40,15 +89,44 @@ Install Docker Compose, copy `.env.example` to `.env`, set unique PostgreSQL and
 docker compose up -d --build
 ```
 
-Open http://localhost:8080. The first registered account becomes administrator. Start with an empty database; initialization refuses an unrelated schema without changing it.
+Open http://localhost:8080. The first registered account becomes administrator.
 
-FastAPI, PostgreSQL, Redis and separate Celery workers handle media, exports and email. Optional AI removal uses `docker compose -f docker-compose.yml -f docker-compose.ai.yml up -d --build`. Threshold removal needs no model. Project tools and browser tests use Python and Dart; no separate Node/npm installation is required.
+To add AI background removal, include the optional service. Simple background removal works without it:
 
-For production, configure HTTPS, SMTP and the public URLs as described in [Server deployment](docs/DEPLOY_SERVER.md). Published images are `ghcr.io/saitatter/sticker-foundry-backend`, `sticker-foundry-backend-ai` and `sticker-foundry-web`; set `STICKER_FOUNDRY_VERSION` to an exact release when using `docker-compose.ghcr.yml`.
+```sh
+docker compose -f docker-compose.yml -f docker-compose.ai.yml up -d --build
+```
 
-## Develop and verify
+For HTTPS, email and published images, follow the [server guide](docs/DEPLOY_SERVER.md).
 
-Use Python 3.13 with uv and Flutter 3.50.4:
+> [!IMPORTANT]
+> Databases from 2.0.0 are upgraded in place when the server starts; back up first and update the apps together with the server. Version 1 databases and apps are not supported, so use a new database and separate media storage.
+
+## Help
+
+- **WhatsApp does not accept a pack:** open **Overview** in the pack to see what is missing, then check the [WhatsApp notes](docs/WHATSAPP_VALIDATION.md).
+- **WhatsApp stickers do not appear in the folder import:** WhatsApp does not share its whole collection with other apps. Copy the files to an accessible folder such as Downloads.
+- **Anything else:** open an [issue](https://github.com/saitatter/sticker-foundry/issues).
+
+---
+
+## Documentation
+
+- [Server deployment](docs/DEPLOY_SERVER.md), [reverse proxy](docs/REVERSE_PROXY.md) and [production checklist](docs/PRODUCTION_CHECKLIST.md)
+- [WhatsApp validation](docs/WHATSAPP_VALIDATION.md)
+- [Architecture](docs/architecture.md)
+- [Development](docs/development.md) and [Android automation](docs/testing.md)
+- [Android signing](docs/ANDROID_SIGNING.md)
+- [Versioning and changelogs](docs/versioning-policy.md)
+
+---
+
+<details>
+<summary><strong>For Developers & Contributors</strong></summary>
+
+### Set up and verify
+
+Use Python 3.13 with uv and Flutter 3.50.4. Android builds also need JDK 21 and the Android SDK.
 
 ```sh
 uv sync --project apps/backend --locked
@@ -58,33 +136,30 @@ cd ../..
 dart run tool/ci_check.dart
 ```
 
-Add `--integration` to build an isolated Docker stack, test actual PostgreSQL/Redis/workers, and run Chromium, Firefox and WebKit acceptance. It removes only its own test volumes.
+Add `--integration` to test an isolated Docker stack with PostgreSQL, Redis and workers in Chromium, Firefox and WebKit. It removes only its own test volumes.
 
-Android builds require JDK 21 and the Android SDK. The JDK compiles the app and WhatsApp bridge; it is not a backend dependency.
+### Check on a phone
 
-For repeatable physical-device checks, install the debug APK and configure an isolated QA server, then use:
+Install the debug APK, configure an isolated QA server, then run:
 
 ```sh
 uv run --project apps/backend python -m tool.phone_smoke --serial SERIAL --video --whatsapp
 ```
 
-The suite exercises the library, editor, exports, offline use and both WhatsApp pack types. Credentials, recordings and reports stay in ignored `test-results/`. Setup, safety checks and coverage limits are documented in [Android automation](docs/testing.md).
+Credentials, recordings and reports stay in ignored `test-results/`. See [Android automation](docs/testing.md) for setup and limits.
 
-## Documentation
+### Brand assets
 
-- [Architecture](docs/architecture.md)
-- [Development and device testing](docs/development.md)
-- [Server deployment](docs/DEPLOY_SERVER.md)
-- [Reverse proxy](docs/REVERSE_PROXY.md)
-- [Production checklist](docs/PRODUCTION_CHECKLIST.md)
-- [WhatsApp validation](docs/WHATSAPP_VALIDATION.md)
-- [Test recording and Android automation](docs/testing.md)
-- [Android signing](docs/ANDROID_SIGNING.md)
-- [Versioning and changelogs](docs/versioning-policy.md)
-- [Changelog](CHANGELOG.md)
+The original logo is `assets/brand/sticker-foundry-icon.png`. From `apps/client`, check the platform icons with `dart run tool/sync_brand.dart --check`; omit `--check` to regenerate them.
 
-Original logo: `assets/brand/sticker-foundry-icon.png`. Check icons with `dart run tool/sync_brand.dart --check` from `apps/client`; omit `--check` to regenerate them.
+</details>
+
+## License
+
+Sticker Foundry is available under the [MIT License](LICENSE).
 
 ## Support
 
-If Sticker Foundry is useful to you, you can support ongoing development on [Ko-fi](https://ko-fi.com/saitatter).
+If Sticker Foundry is useful to you, you can support ongoing development on Ko-fi:
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/saitatter)

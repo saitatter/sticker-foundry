@@ -1,6 +1,6 @@
 # Server deployment
 
-Use a new PostgreSQL database and storage for this major version. Do not attach a previous installation's database. Initialization refuses unrelated schemas without changing them. Keep existing backups independently.
+Databases from 2.0.0 are upgraded in place when the server starts. Installations from version 1 need a new PostgreSQL database and storage; do not attach their database. Initialization refuses unrelated schemas without changing them. Keep existing backups independently.
 
 Copy `.env.production.example` to `.env`. Set strong distinct PostgreSQL/JWT secrets, public HTTPS URLs, explicit CORS origins and registration policy. Configure SMTP for password reset. Named volumes persist PostgreSQL, Redis and media. The production overlay refuses to start without `POSTGRES_PASSWORD`; a database first created with the old default keeps it until you change it inside PostgreSQL.
 
