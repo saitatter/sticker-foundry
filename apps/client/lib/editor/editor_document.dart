@@ -52,6 +52,7 @@ class EditDocument {
       imageScale = 1,
       padding = .12,
       outlineWidth = 6;
+  Color outlineColor = Colors.white;
   Offset imageOffset = Offset.zero;
   bool grayscale = false,
       removeLightBackground = false,
@@ -81,6 +82,7 @@ class EditDocument {
     ..imageOffset = imageOffset
     ..padding = padding
     ..outlineWidth = outlineWidth
+    ..outlineColor = outlineColor
     ..grayscale = grayscale
     ..removeLightBackground = removeLightBackground
     ..autoFit = autoFit

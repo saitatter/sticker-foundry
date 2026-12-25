@@ -252,11 +252,16 @@ extension _EditorPanel on _ImageEditorState {
           ),
         CheckboxListTile(
           dense: true,
-          title: const Text('White outline'),
+          title: const Text('Sticker outline'),
           value: doc.outline,
           onChanged: (v) => change(() => doc.outline = v!),
         ),
-        if (doc.outline)
+        if (doc.outline) ...[
+          TextButton.icon(
+            onPressed: pickOutlineColor,
+            icon: Icon(Icons.circle, color: doc.outlineColor),
+            label: const Text('Outline color'),
+          ),
           slider(
             'Outline',
             doc.outlineWidth,
@@ -264,6 +269,7 @@ extension _EditorPanel on _ImageEditorState {
             16,
             (v) => doc.outlineWidth = v,
           ),
+        ],
         CheckboxListTile(
           dense: true,
           title: const Text('Soft shadow'),

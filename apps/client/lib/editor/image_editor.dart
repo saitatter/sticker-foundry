@@ -427,15 +427,13 @@ class _ImageEditorState extends State<ImageEditor>
     return KeyEventResult.ignored;
   }
 
-  Future<void> color(bool stroke) async {
-    if (selectedText < 0 || selectedText >= doc.texts.length) return;
-    final layer = doc.texts[selectedText];
+  Future<Color?> pickColor(String title, Color current) {
     var draft =
-        '#${(stroke ? layer.strokeColor : layer.color).toARGB32().toRadixString(16).substring(2)}';
-    final value = await showDialog<Color>(
+        '#${current.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+    return showDialog<Color>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(stroke ? 'Text outline color' : 'Text fill color'),
+        title: Text(title),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -445,13 +443,17 @@ class _ImageEditorState extends State<ImageEditor>
                   Colors.white,
                   Colors.black,
                   Colors.red,
+                  Colors.orange,
                   Colors.amber,
-                  Colors.blue,
                   Colors.green,
+                  Colors.teal,
+                  Colors.blue,
+                  Colors.purple,
+                  Colors.pink,
                 ])
                   IconButton(
                     tooltip:
-                        '#${color.toARGB32().toRadixString(16).substring(2)}',
+                        '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
                     onPressed: () => Navigator.pop(c, color),
                     icon: Icon(Icons.circle, color: color),
                   ),
@@ -485,6 +487,15 @@ class _ImageEditorState extends State<ImageEditor>
         ],
       ),
     );
+  }
+
+  Future<void> color(bool stroke) async {
+    if (selectedText < 0 || selectedText >= doc.texts.length) return;
+    final layer = doc.texts[selectedText];
+    final value = await pickColor(
+      stroke ? 'Text outline color' : 'Text fill color',
+      stroke ? layer.strokeColor : layer.color,
+    );
     if (value != null && mounted) {
       change(() {
         if (stroke) {
@@ -493,6 +504,13 @@ class _ImageEditorState extends State<ImageEditor>
           layer.color = value;
         }
       });
+    }
+  }
+
+  Future<void> pickOutlineColor() async {
+    final value = await pickColor('Sticker outline color', doc.outlineColor);
+    if (value != null && mounted) {
+      change(() => doc.outlineColor = value);
     }
   }
 

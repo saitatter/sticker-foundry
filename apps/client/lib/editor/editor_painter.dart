@@ -254,7 +254,7 @@ class MediaPainter extends CustomPainter {
       canvas.saveLayer(
         rect,
         Paint()
-          ..colorFilter = const ColorFilter.mode(Colors.white, BlendMode.srcIn)
+          ..colorFilter = ColorFilter.mode(doc.outlineColor, BlendMode.srcIn)
           ..imageFilter = ui.ImageFilter.dilate(
             radiusX: doc.outlineWidth * size.width / 512,
             radiusY: doc.outlineWidth * size.height / 512,
