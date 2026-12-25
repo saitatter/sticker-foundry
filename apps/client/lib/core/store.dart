@@ -12,6 +12,10 @@ import 'cache.dart';
 import 'native_bridge.dart';
 import '../media/photo_selection.dart';
 
+/// Browsers cache images by address, so the address changes with the image.
+String stickerPath(Json pack, Json sticker, {bool public = false}) =>
+    '${public ? 'public/' : ''}packs/${pack['id']}/stickers/${sticker['id']}/file?v=${sticker['sha256']}';
+
 class FoundryStore extends ChangeNotifier {
   void changed() => notifyListeners();
   final AssetCache cache;
@@ -438,10 +442,8 @@ class FoundryStore extends ChangeNotifier {
         '${cached[pack['id']]?['_assetRoot']}/${sticker['fileName']}',
       );
     }
-    final bytes = await api.request(
-      'packs/${pack['id']}/stickers/${sticker['id']}/file',
-      raw: true,
-    ) as Uint8List;
+    final bytes =
+        await api.request(stickerPath(pack, sticker), raw: true) as Uint8List;
     images[imageKey] = bytes;
     return bytes;
   }
@@ -465,7 +467,7 @@ class FoundryStore extends ChangeNotifier {
     if (offline) return null;
     try {
       final bytes = await api.request(
-        '${public ? 'public/' : ''}packs/${pack['id']}/tray-icon',
+        '${public ? 'public/' : ''}packs/${pack['id']}/tray-icon?v=${pack['imageDataVersion']}',
         auth: !public,
         raw: true,
       ) as Uint8List;

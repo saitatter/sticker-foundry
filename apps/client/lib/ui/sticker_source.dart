@@ -315,7 +315,7 @@ class _LibraryPickerState extends State<_LibraryPicker> {
     final scope = widget.store.scope;
     try {
       final bytes = await request(
-        'packs/${parent['id']}/stickers/${sticker['id']}/file',
+        stickerPath(parent, sticker),
         raw: true,
         packId: parent['id'],
       ) as Uint8List;

@@ -254,7 +254,7 @@ extension _PackActions on _PackScreenState {
     await s.run(() async {
       final bytes = widget.public
           ? await s.api.request(
-              'public/packs/${pack!['id']}/stickers/${sticker['id']}/file',
+              stickerPath(pack!, sticker, public: true),
               auth: false,
               raw: true,
             ) as Uint8List
