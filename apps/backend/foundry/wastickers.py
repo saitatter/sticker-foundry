@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from .access import Access, quota
 from .common import audit, data, fail
-from .images import open_image, process_image
+from .images import ProcessedImage, open_image, process_image
 from .media import stage_file
 from .models import Pack, Sticker, User
 from .storage import get_storage
@@ -140,81 +140,61 @@ def _extract_metadata(
     return name, author, _emoji_map(document)
 
 
-def import_wastickers(db: Session, user: User, content: bytes, *, filename: str = "pack.wastickers"):
-    entries = _read_archive(content)
-    name, publisher, emoji_map = _extract_metadata(entries, filename, user)
-
-    tray_bytes: bytes | None = None
-    sticker_entries: list[tuple[str, bytes]] = []
-    other_images: list[tuple[str, bytes]] = []
-
-    for entry_name in sorted(entries):
-        lower = entry_name.lower()
-        if lower in {"title.txt", "author.txt", "contents.json"}:
-            continue
+def _split_images(entries: dict[str, bytes]) -> tuple[bytes | None, list[tuple[str, bytes]]]:
+    """Tell the tray icon from the stickers by the names Sticker Maker and similar apps use."""
+    tray, stickers, others = None, [], []
+    for name in sorted(entries):
+        lower = name.lower()
         suffix = Path(lower).suffix
         if suffix not in {".webp", ".png", ".jpg", ".jpeg", ".gif"}:
             continue
         if lower.startswith("tray") or lower in {"icon.png", "icon.webp"}:
-            if tray_bytes is None:
-                tray_bytes = entries[entry_name]
-            continue
-        if suffix == ".webp":
-            sticker_entries.append((entry_name, entries[entry_name]))
+            tray = tray or entries[name]
+        elif suffix == ".webp":
+            stickers.append((name, entries[name]))
         else:
-            other_images.append((entry_name, entries[entry_name]))
-
+            others.append((name, entries[name]))
     # Sticker Maker stores tray icons as a single .png alongside .webp stickers.
-    if tray_bytes is None and len(other_images) == 1 and sticker_entries:
-        tray_bytes = other_images[0][1]
-    elif not sticker_entries and other_images:
-        sticker_entries = other_images
+    if tray is None and len(others) == 1 and stickers:
+        tray = others[0][1]
+    return tray, stickers or others
 
-    if not sticker_entries:
+
+def _process_stickers(images: list[tuple[str, bytes]]) -> tuple[bool, list[tuple[str, ProcessedImage]]]:
+    if not images:
         fail(400, "Archive contains no sticker images")
-    if len(sticker_entries) > 30:
+    if len(images) > 30:
         fail(400, "A pack can contain at most 30 stickers")
-
-    animated_flags = []
-    for _, raw in sticker_entries:
+    kinds = set()
+    for _, raw in images:
         with open_image(raw) as checked:
-            animated_flags.append(getattr(checked, "n_frames", 1) > 1)
-    if any(animated_flags) and not all(animated_flags):
+            kinds.add(getattr(checked, "n_frames", 1) > 1)
+    if len(kinds) > 1:
         fail(400, "Archive cannot mix static and animated stickers")
-    is_animated = all(animated_flags)
+    animated = kinds.pop()
+    unique = {}
+    for name, raw in images:
+        result = process_image(raw, animated=animated)
+        unique.setdefault(result.perceptual_hash, (name, result))
+    return animated, list(unique.values())
 
-    processed = []
-    seen_hashes: set[str] = set()
-    for entry_name, raw in sticker_entries:
-        result = process_image(raw, animated=is_animated)
-        if result.perceptual_hash in seen_hashes:
-            continue
-        seen_hashes.add(result.perceptual_hash)
-        processed.append((entry_name, result))
 
-    if not processed:
-        fail(400, "Archive contains no valid stickers")
-
-    tray_source = tray_bytes if tray_bytes is not None else sticker_entries[0][1]
-    tray_result = process_image(tray_source, tray=True, auto_tray=tray_bytes is None)
-
-    total_bytes = sum(item.size for _, item in processed) + tray_result.size
-    quota(db, user.id, total_bytes)
-
-    pack = Pack(
-        owner_id=user.id,
-        name=name,
-        publisher=publisher,
-        is_animated=is_animated,
-    )
-    db.add(pack)
-    db.flush()
+def import_wastickers(db: Session, user: User, content: bytes, *, filename: str = "pack.wastickers"):
+    entries = _read_archive(content)
+    name, publisher, emojis = _extract_metadata(entries, filename, user)
+    tray, images = _split_images(entries)
+    # Like uploads, hold no database connection while images are processed.
+    db.commit()
+    animated, processed = _process_stickers(images)
+    cover = process_image(tray or images[0][1], tray=True, auto_tray=tray is None)
+    quota(db, user.id, sum(item.size for _, item in processed) + cover.size)
 
     storage = get_storage()
-    cover_key = storage.new_cover_key(pack.id)
-    stage_file(db, cover_key, tray_result.content)
-    pack.cover_key = cover_key
-
+    pack = Pack(owner_id=user.id, name=name, publisher=publisher, is_animated=animated)
+    db.add(pack)
+    db.flush()
+    pack.cover_key = storage.new_cover_key(pack.id)
+    stage_file(db, pack.cover_key, cover.content)
     for position, (entry_name, item) in enumerate(processed):
         stored_name = f"{uuid4()}.webp"
         key = storage.pack_key(pack.id, stored_name)
@@ -228,13 +208,12 @@ def import_wastickers(db: Session, user: User, content: bytes, *, filename: str 
                 mime_type="image/webp",
                 width=item.width,
                 height=item.height,
-                emojis=emoji_map.get(entry_name.lower(), ["\U0001f600"]),
+                emojis=emojis.get(entry_name.lower(), ["\U0001f600"]),
                 size_bytes=item.size,
                 sha256=item.sha256,
                 perceptual_hash=item.perceptual_hash,
             )
         )
-
     db.flush()
     audit(
         db,
