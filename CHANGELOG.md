@@ -10,6 +10,10 @@ Create stickers from photos, text or existing packs, import image folders and ar
 - **Bring existing stickers into your library:** preview folder or file imports, skip identical files and split static/animated stickers into packs of up to 30. Use Android's scoped folder picker, stop and retry unfinished imports, and respect server upload limits.
 - **Arrange packs visually:** use a centered tray icon and a clean, numbered three-column phone grid. Hold and drag images to preview their order live, with automatic scrolling; save on release and undo cancelled or failed moves.
 
+### Fixes
+
+- **Patched dependencies:** update filelock and opentelemetry-api to releases without known vulnerabilities.
+
 ### Refactors
 
 - **Stay current with Flutter:** use the standalone `material_ui` package, because Flutter 3.50 deprecates the bundled Material library. Screen readers now announce the side navigation as tabs.
