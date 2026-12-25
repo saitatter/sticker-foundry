@@ -26,17 +26,36 @@ jobs:
           cache: true
       - run: flutter pub get
         working-directory: apps/client
-      - run: uv run --project apps/backend playwright install --with-deps
-      - run: dart run tool/ci_check.dart --integration
+      - run: dart run tool/ci_check.dart
       - name: Audit dependencies
         # CVE-2026-137940 (Pillow ImageMath divide/modulo, unused here) has no fixed
         # release yet. Remove the exception when a patched Pillow is available.
         run: uv run --project apps/backend pip-audit --skip-editable --ignore-vuln CVE-2026-137940
+  integration:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: '0.13.6'
+          python-version: '3.13'
+          enable-cache: true
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          cache: true
+      - run: uv sync --project apps/backend --locked
+      - run: uv run --project apps/backend playwright install --with-deps ${{ matrix.browser }}
+      - run: dart run tool/ci_check.dart --integration-only --browser=${{ matrix.browser }}
       - name: Collect acceptance traces
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: acceptance-traces
+          name: acceptance-traces-${{ matrix.browser }}
           path: test-results/playwright
   android:
     runs-on: ubuntu-24.04
@@ -50,6 +69,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            apps/client/android/**/*.gradle.kts
+            apps/client/android/gradle/wrapper/gradle-wrapper.properties
+            apps/client/android/gradle.properties
+            apps/client/pubspec.lock
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4

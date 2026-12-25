@@ -13,6 +13,15 @@ Future<void> main(List<String> args) async {
       Platform.environment['UV'] ??
       (localUv.existsSync() ? localUv.absolute.path : 'uv');
 
+  final integrationOnly = args.contains('--integration-only');
+  final selected = [
+    for (final argument in args)
+      if (argument.startsWith('--browser=')) argument.split('=').last,
+  ];
+  final browsers = selected.isEmpty
+      ? ['chromium', 'firefox', 'webkit']
+      : selected;
+
   Future<void> run(
     String binary,
     List<String> arguments, {
@@ -34,72 +43,83 @@ Future<void> main(List<String> args) async {
   }
 
   await run(uv, ['sync', '--project', 'apps/backend', '--locked']);
+  Future<void> staticChecks() async {
+    await run(uv, [
+      'run',
+      '--project',
+      'apps/backend',
+      'ruff',
+      'check',
+      'apps/backend/foundry',
+      'apps/backend/tests',
+      'apps/client/e2e',
+      'tool',
+    ]);
+    await run(uv, [
+      'run',
+      '--project',
+      'apps/backend',
+      'ruff',
+      'format',
+      '--check',
+      'apps/backend/foundry',
+      'apps/backend/tests',
+      'apps/client/e2e',
+      'tool',
+    ]);
+    await run(uv, [
+      'run',
+      '--project',
+      'apps/backend',
+      'pytest',
+      'apps/backend/tests',
+      'tool/tests',
+      '-m',
+      'not integration',
+      '-q',
+    ]);
+    await run('dart', [
+      'format',
+      '--output=none',
+      '--set-exit-if-changed',
+      'apps/client/lib',
+      'apps/client/test',
+      'apps/client/tool',
+      'tool',
+    ]);
+    await run('flutter', ['analyze'], cwd: '$root/apps/client');
+    await run('flutter', ['test'], cwd: '$root/apps/client');
+    await run('dart', [
+      'run',
+      'tool/sync_brand.dart',
+      '--check',
+    ], cwd: '$root/apps/client');
+    await run(uv, [
+      'run',
+      '--project',
+      'apps/backend',
+      'python',
+      'tool/check_repo.py',
+    ]);
+    await run(uv, [
+      'run',
+      '--project',
+      'apps/backend',
+      'python',
+      'tool/check_compose.py',
+    ]);
+  }
+
+  if (!integrationOnly) await staticChecks();
+  if (!integrationOnly && !args.contains('--integration')) return;
   await run(uv, [
     'run',
     '--project',
     'apps/backend',
-    'ruff',
-    'check',
-    'apps/backend/foundry',
-    'apps/backend/tests',
-    'apps/client/e2e',
-    'tool',
+    'playwright',
+    'install',
+    ...browsers,
   ]);
-  await run(uv, [
-    'run',
-    '--project',
-    'apps/backend',
-    'ruff',
-    'format',
-    '--check',
-    'apps/backend/foundry',
-    'apps/backend/tests',
-    'apps/client/e2e',
-    'tool',
-  ]);
-  await run(uv, [
-    'run',
-    '--project',
-    'apps/backend',
-    'pytest',
-    'apps/backend/tests',
-    'tool/tests',
-    '-m',
-    'not integration',
-    '-q',
-  ]);
-  await run('dart', [
-    'format',
-    '--output=none',
-    '--set-exit-if-changed',
-    'apps/client/lib',
-    'apps/client/test',
-    'apps/client/tool',
-    'tool',
-  ]);
-  await run('flutter', ['analyze'], cwd: '$root/apps/client');
-  await run('flutter', ['test'], cwd: '$root/apps/client');
-  await run('dart', [
-    'run',
-    'tool/sync_brand.dart',
-    '--check',
-  ], cwd: '$root/apps/client');
-  await run(uv, [
-    'run',
-    '--project',
-    'apps/backend',
-    'python',
-    'tool/check_repo.py',
-  ]);
-  await run(uv, [
-    'run',
-    '--project',
-    'apps/backend',
-    'python',
-    'tool/check_compose.py',
-  ]);
-  if (!args.contains('--integration')) return;
-  await run(uv, ['run', '--project', 'apps/backend', 'playwright', 'install']);
 
   final project = 'sticker-foundry-check-$pid';
   final apiPort = await freePort();
@@ -151,12 +171,7 @@ Future<void> main(List<String> args) async {
       'apps/backend',
       'pytest',
       'apps/client/e2e',
-      '--browser',
-      'chromium',
-      '--browser',
-      'firefox',
-      '--browser',
-      'webkit',
+      for (final browser in browsers) ...['--browser', browser],
       '--tracing',
       'retain-on-failure',
       '--video',
