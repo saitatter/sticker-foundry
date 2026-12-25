@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'app_updates.dart';
 import 'cache.dart';
 import 'native_bridge.dart';
 import 'offline_packs.dart';
@@ -14,7 +16,8 @@ import '../media/photo_selection.dart';
 
 export 'offline_packs.dart' show stickerPath;
 
-class FoundryStore extends StoreState with OfflinePacks, ServerJobs {
+class FoundryStore extends StoreState
+    with OfflinePacks, ServerJobs, AppUpdates {
   @override
   final Duration jobPollInterval;
   final secure = const FlutterSecureStorage(
@@ -115,6 +118,7 @@ class FoundryStore extends StoreState with OfflinePacks, ServerJobs {
     await checkSharedItems();
     initialized = true;
     notifyListeners();
+    unawaited(startUpdates());
   }
 
   Future<void> checkSharedItems() async {
