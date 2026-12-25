@@ -81,8 +81,6 @@ jobs:
             target: linux
           - os: windows-latest
             target: windows
-          - os: macos-latest
-            target: macos
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -129,7 +127,7 @@ jobs:
         if: matrix.target == 'linux'
         run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
       - name: Build desktop
-        if: contains(fromJSON('["linux","windows","macos"]'), matrix.target)
+        if: contains(fromJSON('["linux","windows"]'), matrix.target)
         working-directory: apps/client
         run: flutter build ${{ matrix.target }} --release
       - name: Package Windows
@@ -138,11 +136,6 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path apps/client/build/windows/x64/runner/Release/* -DestinationPath dist/sticker-foundry-windows.zip
-      - name: Package macOS
-        if: matrix.target == 'macos'
-        run: |
-          mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent apps/client/build/macos/Build/Products/Release/*.app dist/sticker-foundry-macos.zip
       - name: Package Linux
         if: matrix.target == 'linux'
         run: |

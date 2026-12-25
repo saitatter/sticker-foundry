@@ -22,12 +22,11 @@ Download a build from [GitHub Releases](https://github.com/saitatter/sticker-fou
 | --- | --- |
 | Android | `sticker-foundry-android.apk`, or the explicitly named `sticker-foundry-android-debug.apk` when release signing is unavailable |
 | Windows | `sticker-foundry-windows.zip` |
-| macOS | `sticker-foundry-macos.zip` |
 | Linux | `sticker-foundry-linux.tar.gz` |
 | Web | Served by the Docker web service; `sticker-foundry-web.tar.gz` is also available |
 | Server | `sticker-foundry-server-package.tar.gz` includes the source and Docker deployment files |
 
-Flutter also includes an iOS target, but this release does not distribute a prebuilt iOS app. WhatsApp import is Android-only. AI background removal requires the optional service; threshold removal works without a model.
+Flutter also includes macOS and iOS targets, but releases do not distribute prebuilt apps for them. WhatsApp import is Android-only. AI background removal requires the optional service; threshold removal works without a model.
 
 ## Compatibility
 
