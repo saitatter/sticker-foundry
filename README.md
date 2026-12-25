@@ -60,7 +60,7 @@ dart run tool/ci_check.dart
 
 Add `--integration` to build an isolated Docker stack, test actual PostgreSQL/Redis/workers, and run Chromium, Firefox and WebKit acceptance. It removes only its own test volumes.
 
-Android builds require JDK 17 and the Android SDK. The JDK compiles the app and WhatsApp bridge; it is not a backend dependency.
+Android builds require JDK 21 and the Android SDK. The JDK compiles the app and WhatsApp bridge; it is not a backend dependency.
 
 For repeatable physical-device checks, install the debug APK and configure an isolated QA server, then use:
 

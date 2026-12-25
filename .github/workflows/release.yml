@@ -94,7 +94,7 @@ jobs:
         if: matrix.target == 'android'
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: android-actions/setup-android@v4
         if: matrix.target == 'android'
       - name: Server and web archives
