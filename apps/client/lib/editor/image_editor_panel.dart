@@ -1,0 +1,401 @@
+part of 'image_editor.dart';
+
+extension _EditorPanel on _ImageEditorState {
+  Widget slider(
+    String title,
+    double value,
+    double min,
+    double max,
+    ValueChanged<double> action,
+  ) => Row(
+    children: [
+      SizedBox(width: 80, child: Text(title)),
+      Expanded(
+        child: Slider(
+          value: value.clamp(min, max),
+          min: min,
+          max: max,
+          onChangeStart: (_) => checkpoint(),
+          onChanged: (v) {
+            rebuild(() => action(v));
+            updatePreview();
+          },
+        ),
+      ),
+      SizedBox(width: 36, child: Text(value.toStringAsFixed(1))),
+    ],
+  );
+  Widget panel() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label(tool), style: Theme.of(context).textTheme.titleSmall),
+      if (tool == EditorTool.move) ...[
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            PopupMenuButton<String>(
+              tooltip: 'Image presets',
+              onSelected: (name) => change(() {
+                doc.preset(name);
+                if (doc.texts.isNotEmpty) selectedText = doc.texts.length - 1;
+              }),
+              itemBuilder: (_) => ['Meme cutout', 'Soft shadow', 'Bold outline']
+                  .map((name) => PopupMenuItem(value: name, child: Text(name)))
+                  .toList(),
+              child: const Padding(
+                padding: EdgeInsets.all(8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.auto_awesome_outlined),
+                    SizedBox(width: 6),
+                    Text('Presets'),
+                  ],
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => change(() {
+                doc = EditDocument();
+                selectedText = -1;
+                background = 'none';
+                fps = 15;
+                quality = 82;
+                optimize = false;
+                compressAnimation = true;
+                trim = RangeValues(0, math.min(10, duration));
+                seek(0);
+              }),
+              child: const Text('Reset all'),
+            ),
+          ],
+        ),
+        const Text('Pinch to zoom, drag to pan. Double-tap to reset the view.'),
+      ],
+      if (widget.allowBatch)
+        CheckboxListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Apply these edits to all selected images'),
+          value: applyAll,
+          onChanged: (v) => rebuild(() => applyAll = v!),
+        ),
+      if (tool == EditorTool.crop) ...[
+        const Text(
+          'Drag a corner to crop, or drag inside the frame to move it.',
+        ),
+        Row(
+          children: [
+            IconButton(
+              tooltip: 'Rotate left',
+              onPressed: () =>
+                  change(() => doc.rotation = (doc.rotation - 1) % 4),
+              icon: const Icon(Icons.rotate_left),
+            ),
+            IconButton(
+              tooltip: 'Rotate right',
+              onPressed: () =>
+                  change(() => doc.rotation = (doc.rotation + 1) % 4),
+              icon: const Icon(Icons.rotate_right),
+            ),
+            TextButton(
+              onPressed: () =>
+                  change(() => doc.crop = const Rect.fromLTWH(.1, .1, .8, .8)),
+              child: const Text('Square'),
+            ),
+            TextButton(
+              onPressed: () =>
+                  change(() => doc.crop = const Rect.fromLTWH(0, 0, 1, 1)),
+              child: const Text('Reset crop'),
+            ),
+          ],
+        ),
+      ],
+      if (tool == EditorTool.crop) ...[
+        slider('Image zoom', doc.imageScale, .25, 3, (v) => doc.imageScale = v),
+        slider(
+          'Offset X',
+          doc.imageOffset.dx * 100,
+          -100,
+          100,
+          (v) => doc.imageOffset = Offset(v / 100, doc.imageOffset.dy),
+        ),
+        slider(
+          'Offset Y',
+          doc.imageOffset.dy * 100,
+          -100,
+          100,
+          (v) => doc.imageOffset = Offset(doc.imageOffset.dx, v / 100),
+        ),
+      ],
+      if (tool == EditorTool.text) ...[
+        const Text('Drag text directly on the image.'),
+        Wrap(
+          children: [
+            TextButton.icon(
+              onPressed: text,
+              icon: const Icon(Icons.add),
+              label: const Text('Add text'),
+            ),
+            if (selectedText >= 0 && selectedText < doc.texts.length) ...[
+              IconButton(
+                tooltip: 'Edit selected text',
+                onPressed: () => text(index: selectedText),
+                icon: const Icon(Icons.edit),
+              ),
+              IconButton(
+                tooltip: 'Delete selected text',
+                onPressed: () => change(() {
+                  doc.texts.removeAt(selectedText);
+                  selectedText = -1;
+                }),
+                icon: const Icon(Icons.delete_outline),
+              ),
+            ],
+          ],
+        ),
+        if (selectedText >= 0 && selectedText < doc.texts.length)
+          slider(
+            'Size',
+            doc.texts[selectedText].size * 512,
+            18,
+            140,
+            (v) => doc.texts[selectedText].size = v / 512,
+          ),
+      ],
+      if (tool == EditorTool.text &&
+          selectedText >= 0 &&
+          selectedText < doc.texts.length) ...[
+        Wrap(
+          children: [
+            TextButton.icon(
+              onPressed: () => color(false),
+              icon: Icon(Icons.circle, color: doc.texts[selectedText].color),
+              label: const Text('Fill'),
+            ),
+            TextButton.icon(
+              onPressed: () => color(true),
+              icon: Icon(
+                Icons.circle_outlined,
+                color: doc.texts[selectedText].strokeColor,
+              ),
+              label: const Text('Outline'),
+            ),
+          ],
+        ),
+        slider(
+          'Text angle',
+          doc.texts[selectedText].rotation,
+          -180,
+          180,
+          (v) => doc.texts[selectedText].rotation = v,
+        ),
+        slider(
+          'Stroke',
+          doc.texts[selectedText].strokeWidth,
+          0,
+          12,
+          (v) => doc.texts[selectedText].strokeWidth = v,
+        ),
+      ],
+      if (tool == EditorTool.effects) ...[
+        CheckboxListTile(
+          dense: true,
+          title: const Text('Auto-fit subject'),
+          value: doc.autoFit,
+          onChanged: (v) => change(() => doc.autoFit = v!),
+        ),
+        if (doc.autoFit)
+          slider(
+            'Padding',
+            doc.padding * 100,
+            0,
+            30,
+            (v) => doc.padding = v / 100,
+          ),
+        CheckboxListTile(
+          dense: true,
+          title: const Text('White outline'),
+          value: doc.outline,
+          onChanged: (v) => change(() => doc.outline = v!),
+        ),
+        if (doc.outline)
+          slider(
+            'Outline',
+            doc.outlineWidth,
+            1,
+            16,
+            (v) => doc.outlineWidth = v,
+          ),
+        CheckboxListTile(
+          dense: true,
+          title: const Text('Soft shadow'),
+          value: doc.shadow,
+          onChanged: (v) => change(() => doc.shadow = v!),
+        ),
+      ],
+      if (tool == EditorTool.freehand) ...[
+        const Text(
+          'Draw around what you want to keep, then lift your finger: everything outside the line is cut away. Draw again to add more areas.',
+        ),
+        TextButton.icon(
+          onPressed: doc.lasso.isEmpty ? null : () => change(doc.lasso.clear),
+          icon: const Icon(Icons.layers_clear),
+          label: const Text('Clear freehand cut'),
+        ),
+        const Text(
+          'Use Restore to bring parts back, or Erase to refine the edge.',
+        ),
+      ],
+      if ([EditorTool.erase, EditorTool.restore].contains(tool)) ...[
+        const Text('Paint directly on the image. Use two fingers to zoom.'),
+        slider('Brush', brush * 512, 4, 96, (v) => brush = v / 512),
+      ],
+      if (tool == EditorTool.adjust) ...[
+        slider(
+          'Brightness',
+          doc.brightness,
+          -.5,
+          .5,
+          (v) => doc.brightness = v,
+        ),
+        slider('Contrast', doc.contrast, .2, 2, (v) => doc.contrast = v),
+        slider('Saturation', doc.saturation, 0, 2, (v) => doc.saturation = v),
+        slider('Warmth', doc.warmth, -1, 1, (v) => doc.warmth = v),
+        slider('Tint', doc.tint, -1, 1, (v) => doc.tint = v),
+        slider('Sharpen', doc.sharpen, 0, 1, (v) => doc.sharpen = v),
+        CheckboxListTile(
+          dense: true,
+          title: const Text('Grayscale'),
+          value: doc.grayscale,
+          onChanged: (v) => change(() => doc.grayscale = v!),
+        ),
+        TextButton(
+          onPressed: () => change(() {
+            doc.brightness = 0;
+            doc.contrast = 1;
+            doc.saturation = 1;
+            doc.grayscale = false;
+            doc.warmth = 0;
+            doc.tint = 0;
+            doc.sharpen = 0;
+          }),
+          child: const Text('Reset color'),
+        ),
+      ],
+      if (tool == EditorTool.background) ...[
+        CheckboxListTile(
+          dense: true,
+          title: const Text('Remove light background locally'),
+          value: doc.removeLightBackground,
+          onChanged: (v) => change(() => doc.removeLightBackground = v!),
+        ),
+        if (widget.animated)
+          const Text(
+            'Local cleanup applies to every frame; server AI cleanup is for static stickers.',
+          ),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'none', label: Text('None')),
+            ButtonSegment(value: 'threshold', label: Text('Clean')),
+            ButtonSegment(value: 'ai', label: Text('AI')),
+            ButtonSegment(value: 'person', label: Text('People')),
+          ],
+          selected: {background},
+          onSelectionChanged: widget.animated
+              ? null
+              : (v) => rebuild(() => background = v.first),
+        ),
+        Text(
+          background == 'person'
+              ? 'Your server cuts out the person with an AI model and adds a white sticker border when you save. Without the AI option on the server, the general cleanup is used.'
+              : 'Background removal is processed by your server when you save.',
+        ),
+        if (background != 'none' || doc.removeLightBackground) ...[
+          slider('Threshold', threshold, 180, 255, (v) => threshold = v),
+          slider('Feather', feather, 0, 48, (v) => feather = v),
+          CheckboxListTile(
+            dense: true,
+            title: const Text('Clean speckles'),
+            value: cleanup,
+            onChanged: (v) => change(() => cleanup = v!),
+          ),
+          slider('Speckles', speckle, 4, 180, (v) => speckle = v),
+        ],
+      ],
+      if (tool == EditorTool.animation) ...[
+        Row(
+          children: [
+            IconButton(
+              tooltip: playing ? 'Pause animation' : 'Play animation',
+              onPressed: frames.length > 1 ? play : null,
+              icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+            ),
+            Expanded(
+              child: Slider(
+                semanticFormatterCallback: (v) =>
+                    '${v.toStringAsFixed(2)} seconds',
+                value: timeline.value * duration,
+                min: 0,
+                max: duration,
+                onChanged: seek,
+              ),
+            ),
+            Text('${(timeline.value * duration).toStringAsFixed(2)}s'),
+          ],
+        ),
+        Text(
+          '${frames.length} frames · ${duration.toStringAsFixed(2)} seconds',
+        ),
+        Text(
+          'Trim ${trim.start.toStringAsFixed(1)}–${trim.end.toStringAsFixed(1)} seconds',
+        ),
+        RangeSlider(
+          values: trim,
+          min: 0,
+          max: math.max(duration, .1),
+          onChanged: (v) {
+            if (v.end - v.start >= .1 && v.end - v.start <= 10) {
+              rebuild(() => trim = v);
+              seek(v.start);
+            }
+          },
+        ),
+        slider('FPS', fps, 1, 30, (v) => fps = v),
+        CheckboxListTile(
+          dense: true,
+          title: const Text('Compress animation'),
+          value: compressAnimation,
+          onChanged: (v) => rebuild(() => compressAnimation = v!),
+        ),
+        if (compressAnimation)
+          slider('Quality', quality, 35, 95, (v) => quality = v),
+      ],
+      if (!widget.tray && !widget.animated && tool == EditorTool.effects) ...[
+        CheckboxListTile(
+          dense: true,
+          title: const Text('Optimize output size'),
+          value: optimize,
+          onChanged: (v) => rebuild(() => optimize = v!),
+        ),
+        if (optimize) slider('Quality', quality, 35, 95, (v) => quality = v),
+      ],
+      if (tool == EditorTool.details) ...[
+        TextField(
+          controller: emoji,
+          decoration: const InputDecoration(
+            labelText: 'Emojis, separated by commas',
+          ),
+        ),
+        TextField(
+          controller: alt,
+          maxLength: 125,
+          decoration: const InputDecoration(
+            labelText: 'Accessibility description',
+          ),
+        ),
+      ],
+    ],
+  );
+}

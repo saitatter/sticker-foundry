@@ -1,0 +1,60 @@
+"""Read-only access to public packs, without an account."""
+
+from fastapi import APIRouter, Request
+from fastapi.responses import FileResponse, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .access import pack_counts, public_pack, public_summary
+from .common import fail
+from .db import db_dependency
+from .exports import build_zip, export_stickers
+from .models import Pack
+from .packs import cover_response, find_sticker
+from .storage import get_storage
+
+router = APIRouter(prefix="/public/packs", tags=["Public packs"])
+
+
+@router.get("")
+def discover(db: Session = db_dependency):
+    rows = list(db.scalars(select(Pack).where(Pack.is_public.is_(True)).order_by(Pack.updated_at.desc())))
+    counts = pack_counts(db, [row.id for row in rows])
+    return [public_summary(db, row, counts=counts.get(row.id, (0, 0))) for row in rows]
+
+
+@router.get("/{pack_id}")
+def public_detail(pack_id: str, db: Session = db_dependency):
+    return public_summary(db, public_pack(db, pack_id), detail=True)
+
+
+@router.get("/{pack_id}/tray-icon")
+def public_cover(pack_id: str, request: Request, db: Session = db_dependency):
+    return cover_response(db, public_pack(db, pack_id), request, public=True)
+
+
+@router.get("/{pack_id}/stickers/{sticker_id}/file")
+def public_sticker(pack_id: str, sticker_id: str, db: Session = db_dependency):
+    pack = public_pack(db, pack_id)
+    sticker = find_sticker(db, pack_id, sticker_id)
+    if pack.requires_approval and sticker.review_status != "APPROVED":
+        fail(404, "Public sticker not found")
+    return Response(
+        get_storage().read(sticker.storage_key),
+        media_type="image/webp",
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@router.get("/{pack_id}/export")
+def public_export(pack_id: str, db: Session = db_dependency):
+    pack = public_pack(db, pack_id)
+    if not 3 <= len(export_stickers(db, pack)) <= 30:
+        fail(404, "Public pack is not exportable yet")
+    path, checksum = build_zip(db, pack)
+    return FileResponse(
+        path,
+        media_type="application/zip",
+        filename=f"sticker-pack-{pack_id}.zip",
+        headers={"ETag": f'"{checksum}"'},
+    )

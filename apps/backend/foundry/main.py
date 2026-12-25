@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
-from . import __version__, admin, auth, collaboration, health, imports, jobs, packs, teams
+from . import __version__, admin, auth, collaboration, health, imports, jobs, packs, public, sync, teams
 from .common import request_context
 from .config import get_settings
 
@@ -187,8 +187,8 @@ def create_app():
         admin.public_router,
         admin.router,
         packs.router,
-        packs.public_router,
-        packs.sync_router,
+        public.router,
+        sync.router,
         collaboration.router,
         teams.router,
         jobs.router,

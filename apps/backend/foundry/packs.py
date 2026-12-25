@@ -1,4 +1,3 @@
-import hashlib
 import json
 from uuid import uuid4
 
@@ -13,27 +12,22 @@ from .access import (
     bump,
     check_version,
     pack_counts,
-    public_pack,
-    public_summary,
     quota,
     sticker_data,
     stickers,
-    stickers_by_pack,
     team_edit,
 )
 from .auth import current_user
-from .common import audit, data, fail, iso, snake
+from .common import audit, data, fail, snake
 from .config import get_settings
 from .db import after_commit, db_dependency
-from .exports import build_zip, content_hash, contents, export_stickers, manifest, released
+from .exports import build_zip, contents, manifest
 from .media import apply_upload, stage_file
 from .models import Pack, Sticker, User
 from .schemas import CreatePack, MediaOptions, StickerIds, Transfer, UpdatePack, UpdateSticker
 from .storage import get_storage
 
 router = APIRouter(prefix="/packs", tags=["Packs"])
-public_router = APIRouter(prefix="/public/packs", tags=["Public packs"])
-sync_router = APIRouter(prefix="/sync", tags=["Offline sync"])
 
 
 @router.get("")
@@ -520,70 +514,3 @@ def queue_export(pack_id: str, user: User = Depends(current_user), db: Session =
     pack = Access(db, user.id).get(pack_id)
     contents(db, pack)
     return enqueue(db, user.id, "export", {}, pack_id=pack_id)
-
-
-@public_router.get("")
-def discover(db: Session = db_dependency):
-    rows = list(db.scalars(select(Pack).where(Pack.is_public.is_(True)).order_by(Pack.updated_at.desc())))
-    counts = pack_counts(db, [row.id for row in rows])
-    return [public_summary(db, row, counts=counts.get(row.id, (0, 0))) for row in rows]
-
-
-@public_router.get("/{pack_id}")
-def public_detail(pack_id: str, db: Session = db_dependency):
-    return public_summary(db, public_pack(db, pack_id), detail=True)
-
-
-@public_router.get("/{pack_id}/tray-icon")
-def public_cover(pack_id: str, request: Request, db: Session = db_dependency):
-    return cover_response(db, public_pack(db, pack_id), request, public=True)
-
-
-@public_router.get("/{pack_id}/stickers/{sticker_id}/file")
-def public_sticker(pack_id: str, sticker_id: str, db: Session = db_dependency):
-    pack = public_pack(db, pack_id)
-    sticker = find_sticker(db, pack_id, sticker_id)
-    if pack.requires_approval and sticker.review_status != "APPROVED":
-        fail(404, "Public sticker not found")
-    return Response(
-        get_storage().read(sticker.storage_key),
-        media_type="image/webp",
-        headers={"Cache-Control": "public, max-age=300"},
-    )
-
-
-@public_router.get("/{pack_id}/export")
-def public_export(pack_id: str, db: Session = db_dependency):
-    pack = public_pack(db, pack_id)
-    if not 3 <= len(export_stickers(db, pack)) <= 30:
-        fail(404, "Public pack is not exportable yet")
-    path, checksum = build_zip(db, pack)
-    return FileResponse(
-        path,
-        media_type="application/zip",
-        filename=f"sticker-pack-{pack_id}.zip",
-        headers={"ETag": f'"{checksum}"'},
-    )
-
-
-@sync_router.get("/packs")
-def sync(user: User = Depends(current_user), db: Session = db_dependency):
-    from .models import now
-
-    access = Access(db, user.id)
-    rows = list(db.scalars(access.visible().order_by(Pack.updated_at.desc(), Pack.name)))
-    grouped = stickers_by_pack(db, [row.id for row in rows])
-    result = []
-    for pack in rows:
-        exported = released(pack, grouped[pack.id])
-        summary = access.summary(pack, rows=grouped[pack.id])
-        summary["stickerCount"] = len(exported)
-        summary["isOwner"] = pack.owner_id == user.id
-        summary["contentHash"] = content_hash(pack, exported, tray=False)
-        summary["syncHash"] = hashlib.sha256(
-            f"{pack.id}:{pack.image_data_version}:{len(exported)}:{iso(pack.updated_at)}:{str(pack.is_animated).lower()}".encode()
-        ).hexdigest()
-        summary["exportPath"] = f"/packs/{pack.id}/export"
-        summary["trayIconPath"] = f"/packs/{pack.id}/tray-icon"
-        result.append(summary)
-    return {"serverTime": iso(now()), "packs": result}

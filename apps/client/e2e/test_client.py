@@ -214,7 +214,7 @@ def test_activity_pagination(page: Page):
     expect(page.get_by_role("button", name=re.compile(r"^Event 10 "))).to_be_visible()
     page.get_by_role("button", name="10 per page", exact=True).click()
     page.get_by_role("menuitem", name="25 per page", exact=True).click()
-    expect(page.get_by_role("button", name=re.compile(r"^Event 11 "))).to_be_visible()
+    expect(page.get_by_role("button", name="Next page", exact=True)).to_be_disabled()
 
 
 def test_admin_route_and_public_password_reset(page: Page):

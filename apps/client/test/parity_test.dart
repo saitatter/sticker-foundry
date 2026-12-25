@@ -361,7 +361,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('25 per page').last);
     await tester.pumpAndSettle();
-    expect(find.text('event-11'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('event-11'), 200);
     expect(tester.takeException(), isNull);
   });
 }

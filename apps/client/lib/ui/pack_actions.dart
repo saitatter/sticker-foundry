@@ -1,0 +1,295 @@
+part of 'pack.dart';
+
+extension _PackActions on _PackScreenState {
+  Future<void> upload({
+    String? replace,
+    bool tray = false,
+    bool resumePhoto = false,
+  }) async {
+    if (replace == null && !tray && objects(pack!['stickers']).length >= 30) {
+      s.error = 'A pack can contain at most 30 stickers.';
+      s.changed();
+      return;
+    }
+    final scope = s.scope;
+    List<StickerInput> files;
+    try {
+      if (resumePhoto) {
+        final recovered = s.recoveredPhoto;
+        if (recovered == null || recovered.packId != widget.id) return;
+        files = recovered.files.map(StickerInput.photo).toList();
+        await s.clearPhotoRecovery();
+      } else if (replace != null || tray) {
+        final picked = await FilePicker.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'],
+        );
+        files = [
+          for (final file in picked)
+            StickerInput(file.name, file.readAsBytes, file.length),
+        ];
+      } else {
+        files = await pickStickerInputs(context, s, pack!);
+      }
+    } catch (e) {
+      s.error = userMessage(e);
+      s.changed();
+      return;
+    }
+    if (!mounted || s.scope != scope) return;
+    EditorRecipe? sharedRecipe;
+    for (final file in (replace != null || tray ? files.take(1) : files)) {
+      if (!mounted || s.scope != scope) return;
+      if (!tray && replace == null && objects(pack!['stickers']).length >= 30) {
+        s.error = 'A pack can contain at most 30 stickers.';
+        s.changed();
+        return;
+      }
+      Uint8List bytes;
+      try {
+        bytes = await file.bytes();
+      } catch (e) {
+        s.error = userMessage(e);
+        s.changed();
+        return;
+      }
+      if (!mounted || s.scope != scope) return;
+      final isAnimated = pack?['isAnimated'] == true && !tray;
+      EditedMedia? media;
+      if (sharedRecipe != null) {
+        await s.run(() async {
+          media = await renderEditedMedia(
+            bytes,
+            file.name,
+            sharedRecipe!,
+            animated: isAnimated,
+          );
+        });
+        if (s.error != null) break;
+      } else {
+        media = await editMedia(
+          context,
+          bytes,
+          file.name,
+          animated: isAnimated,
+          tray: tray,
+          allowBatch: files.length > 1 && replace == null && !tray,
+          initial: file.recipe,
+          textOnly: file.textOnly,
+        );
+        if (media?.applyToAll == true) sharedRecipe = media!.recipe;
+      }
+      if (media == null) continue;
+      if (s.scope != scope) return;
+      await s.run(() async {
+        await s.upload(
+          widget.id,
+          media!.bytes,
+          media!.name,
+          media!.options,
+          replace: replace,
+          tray: tray,
+        );
+        await load();
+      });
+      if (s.error != null) break;
+    }
+  }
+
+  Future<void> editImage(Json sticker) async {
+    await s.run(() async {
+      final bytes = await s.sticker(pack!, sticker);
+      if (bytes == null || !mounted) return;
+      final media = await editMedia(
+        context,
+        bytes,
+        sticker['fileName'],
+        animated: pack?['isAnimated'] == true,
+        initial: EditorRecipe(
+          document: EditDocument(),
+          emojis: (sticker['emojis'] as List? ?? []).join(', '),
+          accessibilityText: '${sticker['accessibilityText'] ?? ''}',
+          includeEmptyMetadata: true,
+        ),
+      );
+      if (media != null) {
+        await s.upload(
+          widget.id,
+          media.bytes,
+          media.name,
+          media.options,
+          replace: sticker['id'],
+        );
+        await load();
+      }
+    });
+  }
+
+  Future<void> bulkUpdate(
+    Json Function(Json) data, {
+    String success = 'Selected stickers updated',
+  }) async {
+    final ids = Set<String>.from(selected);
+    await s.run(() async {
+      for (final sticker in objects(
+        pack!['stickers'],
+      ).where((sticker) => ids.contains(sticker['id']))) {
+        await s.api.request(
+          '$base/stickers/${sticker['id']}',
+          method: 'PATCH',
+          data: data(sticker),
+        );
+      }
+      await load();
+      await s.afterPackMutation(widget.id);
+    }, success: success);
+    if (mounted && !isTextEditingFocused()) keyboardFocus.requestFocus();
+  }
+
+  Future<void> bulkAction(String value) async {
+    if (value == 'select-all') {
+      rebuild(
+        () => selected.addAll(
+          objects(pack!['stickers']).map((v) => v['id'] as String),
+        ),
+      );
+      return;
+    }
+    if (value == 'emoji') {
+      final data = await formDialog(
+        context,
+        'Apply emoji to selected stickers',
+        {'emojis': 'Emoji (comma separated)'},
+      );
+      if (data != null) {
+        final emojis = (data['emojis'] as String)
+            .split(',')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .take(3)
+            .toList();
+        await bulkUpdate((_) => {'emojis': emojis});
+      }
+    } else if (value == 'alt') {
+      final stickers = objects(pack!['stickers']);
+      await bulkUpdate(
+        (sticker) => {
+          'accessibilityText': String.fromCharCodes(
+            '${pack!['name']} sticker ${stickers.indexWhere((s) => s['id'] == sticker['id']) + 1} ${(sticker['emojis'] as List? ?? []).join(' ')}'
+                .runes
+                .take(125),
+          ),
+        },
+      );
+    } else {
+      await bulkUpdate((_) => {'reviewStatus': value});
+    }
+  }
+
+  Future<void> deleteSelected() async {
+    final ids = selected.toList();
+    if (ids.isEmpty ||
+        !await confirm(context, 'Delete ${ids.length} stickers?')) {
+      return;
+    }
+    await s.run(() async {
+      for (final id in ids) {
+        await s.api.request('$base/stickers/$id', method: 'DELETE');
+      }
+      selected.clear();
+      await load();
+      await s.afterPackMutation(widget.id);
+    });
+  }
+
+  Future<void> stickerAction(String value, Json sticker) async {
+    final id = sticker['id'] as String;
+    switch (value) {
+      case 'select':
+        selectSticker(id, false);
+      case 'edit':
+        await editImage(sticker);
+      case 'replace':
+        await upload(replace: id);
+      case 'details':
+        await metadata(sticker);
+      case 'comments':
+        comments(sticker);
+      case 'up':
+        await reorder(id, -1);
+      case 'down':
+        await reorder(id, 1);
+      case 'delete':
+        if (await confirm(context, 'Delete this sticker?')) {
+          await mutate('$base/stickers/$id', method: 'DELETE');
+        }
+    }
+  }
+
+  Future<void> moveOrCopy(bool move) async {
+    final targets = s.packs
+        .where(
+          (p) =>
+              p['id'] != widget.id &&
+              p['canEdit'] == true &&
+              p['isAnimated'] == pack!['isAnimated'],
+        )
+        .toList();
+    if (targets.isEmpty) {
+      s.error = 'Create another compatible pack first.';
+      s.changed();
+      return;
+    }
+    final target = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text(move ? 'Move stickers to' : 'Copy stickers to'),
+        children: targets
+            .map(
+              (p) => SimpleDialogOption(
+                onPressed: () => Navigator.pop(c, p['id']),
+                child: Text(p['name']),
+              ),
+            )
+            .toList(),
+      ),
+    );
+    if (target != null) {
+      await mutate(
+        '$base/stickers/${move ? 'move' : 'copy'}',
+        data: {'targetPackId': target, 'stickerIds': selected.toList()},
+      );
+      if (s.error == null) {
+        await s.afterPackMutation(target);
+      }
+      if (mounted) rebuild(selected.clear);
+    }
+  }
+
+  Future<void> metadata(Json sticker) async {
+    final d = await formDialog(
+      context,
+      'Sticker details',
+      {
+        'emojis': 'Emoji (separate with commas)',
+        'accessibilityText': 'Accessibility description',
+      },
+      values: {
+        ...sticker,
+        'emojis': (sticker['emojis'] as List? ?? []).join(','),
+      },
+      choices: {
+        'reviewStatus': ['PENDING', 'APPROVED', 'NEEDS_WORK'],
+      },
+      optional: {'emojis', 'accessibilityText'},
+    );
+    if (d != null) {
+      d['emojis'] = (d['emojis'] as String)
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      await mutate('$base/stickers/${sticker['id']}', method: 'PATCH', data: d);
+    }
+  }
+}
