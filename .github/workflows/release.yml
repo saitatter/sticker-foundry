@@ -34,7 +34,7 @@ jobs:
           token: ${{ secrets.RELEASE_PAT }}
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.7'
+          flutter-version: '3.50.4'
           cache: true
       - name: Prepare curated changelog
         id: prepare
@@ -90,7 +90,7 @@ jobs:
           ref: ${{ needs.prepare.outputs.tag }}
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.7'
+          flutter-version: '3.50.4'
           cache: true
       - uses: actions/setup-java@v6
         if: matrix.target == 'android'

@@ -48,7 +48,7 @@ For production, configure HTTPS, SMTP and the public URLs as described in [Serve
 
 ## Develop and verify
 
-Use Python 3.13 with uv and Flutter 3.47.7:
+Use Python 3.13 with uv and Flutter 3.50.4:
 
 ```sh
 uv sync --project apps/backend --locked
