@@ -89,6 +89,8 @@ Future<Json?> formDialog(
   List<String> flags = const [],
   Set<String> secrets = const {},
   Set<String> optional = const {},
+  String? message,
+  String submit = 'Save',
 }) async {
   final inputs = <String, String>{
     for (final k in fields.keys) k: '${values[k] ?? ''}',
@@ -111,6 +113,11 @@ Future<Json?> formDialog(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (message != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Text(message),
+                    ),
                   for (final e in fields.entries)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 14),
@@ -184,7 +191,7 @@ Future<Json?> formDialog(
                 });
               }
             },
-            child: const Text('Save'),
+            child: Text(submit),
           ),
         ],
       ),

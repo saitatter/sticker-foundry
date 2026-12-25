@@ -21,6 +21,7 @@ UNLIMITED = {"/api/health", "/api/health/ready", "/api/metrics"}
 POST_LIMITS = {
     "/api/auth/login": 10,
     "/api/auth/register": 10,
+    "/api/auth/account/delete": 10,
     "/api/auth/password/reset/request": 5,
     "/api/auth/refresh": 120,
     **dict.fromkeys([*LARGE_UPLOADS, "/api/imports/cutout/jobs"], 20),

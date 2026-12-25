@@ -140,3 +140,25 @@ def remove_member(
         {"teamId": team_id, "before": before, "after": None},
     )
     return {"deleted": True}
+
+
+@router.post("/{team_id}/leave")
+def leave_team(team_id: str, user: User = Depends(current_user), db: Session = db_dependency):
+    team = db.get(Team, team_id)
+    row = db.scalar(select(TeamMember).where(TeamMember.team_id == team_id, TeamMember.user_id == user.id))
+    if team is None or row is None:
+        fail(404, "Team not found")
+    if team.owner_id == user.id:
+        fail(400, "The owner cannot leave the team. Delete it instead.")
+    db.delete(row)
+    audit(db, user.id, "team.leave", "team", team_id)
+    return {"left": True}
+
+
+@router.delete("/{team_id}")
+def delete_team(team_id: str, user: User = Depends(current_user), db: Session = db_dependency):
+    """Packs stay with their owners; only the shared access ends."""
+    team = managed_team(db, user.id, team_id)
+    audit(db, user.id, "team.delete", "team", team_id, {"before": data(team)})
+    db.delete(team)
+    return {"deleted": True}

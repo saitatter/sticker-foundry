@@ -3,7 +3,20 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import IntegrityError
 
-from . import __version__, admin, auth, collaboration, health, imports, jobs, packs, public, sync, teams
+from . import (
+    __version__,
+    account,
+    admin,
+    auth,
+    collaboration,
+    health,
+    imports,
+    jobs,
+    packs,
+    public,
+    sync,
+    teams,
+)
 from .config import get_settings
 from .safety import RequestSafety, error_response
 
@@ -53,6 +66,7 @@ def create_app():
 
     for api in [
         auth.router,
+        account.router,
         imports.router,
         admin.public_router,
         admin.router,

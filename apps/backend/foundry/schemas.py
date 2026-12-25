@@ -34,6 +34,10 @@ class ChangePassword(Input):
     newPassword: Password = Field(repr=False)
 
 
+class DeleteAccount(Input):
+    password: str = Field(min_length=1, max_length=128, repr=False)
+
+
 class RequestReset(Input):
     email: Email
 
