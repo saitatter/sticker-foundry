@@ -17,6 +17,22 @@ class MainActivity : FlutterActivity() {
     private val folders by lazy { FolderImportBridge(this) }
     private var importResult: MethodChannel.Result? = null
     private val authority = BuildConfig.CONTENT_PROVIDER_AUTHORITY
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        preferHighestRefreshRate()
+    }
+
+    // Some phones hold an app at 60 Hz unless it asks for more. The system still applies the
+    // user's own refresh-rate and battery settings.
+    private fun preferHighestRefreshRate() {
+        val display = window.decorView.display ?: return
+        val current = display.mode
+        val fastest = display.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
+    }
+
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "com.stickerfoundry.app/native").setMethodCallHandler { call, result ->
