@@ -13,7 +13,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 - **Rich text stickers:** choose Bold, Classic, Serif, Mono or Italic text styles, add a colored label background, align multi-line text, and pinch with two fingers to resize and rotate text directly on the canvas.
 - **Draw and decorate stickers:** sketch freehand strokes in any color with the new Draw tool and place resizable, rotatable emoji decorations on top of your sticker.
 - **Preview AI cutouts before saving:** run server-side Clean, AI or People background removal directly inside the editor so you can refine edges with Erase and Restore or add text before saving. Previews wait their turn on the media worker, and their files are deleted after an hour.
-- **Create animated stickers from videos:** pick an MP4, MOV or WebM clip or record a short video in animated packs to convert it on the server with ffmpeg and trim or edit it in the sticker editor.
+- **Create animated stickers from videos:** pick an MP4, MOV or WebM clip or record a short video in animated packs to convert it on the server with ffmpeg and trim or edit it in the sticker editor. Only real MP4, MOV and WebM/MKV files are opened, and conversions are rate limited like uploads.
 - **Share individual stickers:** share or save any single sticker as a WebP image directly from its tile menu or public preview dialog.
 - **Export and import `.wastickers` packs:** export or share any ready pack in Sticker Maker's `.wastickers` format and import `.wastickers` archives into your library with path, size and media validation. Damaged or encrypted archives are rejected with a clear message.
 - **Share into Sticker Foundry on Android:** send images, videos or `.wastickers` packs from other Android apps directly into Sticker Foundry to edit, convert or import them. Files stay available until they are saved or discarded, and files that are too large are reported.
@@ -44,7 +44,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 
 ### Refactors
 
-- **Smaller source files:** split the pack screen, editor, sign-in screens and pack routes into focused modules.
+- **Smaller source files:** split the pack screen, editor, sign-in screens, pack routes and request limits into focused modules.
 - **Stay current with Flutter:** use the standalone `material_ui` package, because Flutter 3.50 deprecates the bundled Material library. Screen readers now announce the side navigation as tabs.
 
 ### CI & Build

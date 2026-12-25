@@ -23,6 +23,11 @@ ALLOWED_VIDEO_MIMES = {
 }
 
 
+# The file name and MIME type come from the client. Only open real video containers, so a
+# playlist disguised as a video cannot make ffmpeg read other files or addresses.
+SAFE_INPUT = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska"]
+
+
 def validate_video_upload(file) -> bytes:
     filename = Path(file.filename or "").name.lower()
     suffix = Path(filename).suffix
@@ -49,6 +54,7 @@ def _probe_video(path: Path) -> tuple[int, int]:
                 ffprobe,
                 "-v",
                 "error",
+                *SAFE_INPUT,
                 "-select_streams",
                 "v:0",
                 "-show_entries",
@@ -109,6 +115,7 @@ def video_to_animated_webp(
                     f"{start:.3f}",
                     "-t",
                     f"{duration:.3f}",
+                    *SAFE_INPUT,
                     "-i",
                     str(source),
                     "-an",
