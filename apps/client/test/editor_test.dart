@@ -113,6 +113,56 @@ void main() {
     },
   );
 
+  test('freehand outlines ignore taps and keep one winding direction', () {
+    final doc = EditDocument();
+    expect(doc.addLasso([const Offset(.5, .5), const Offset(.6, .5)]), isFalse);
+    // A scribble with no area is not a selection.
+    expect(
+      doc.addLasso([
+        const Offset(.1, .1),
+        const Offset(.2, .2),
+        const Offset(.3, .3),
+      ]),
+      isFalse,
+    );
+    final square = [
+      const Offset(.2, .2),
+      const Offset(.8, .2),
+      const Offset(.8, .8),
+      const Offset(.2, .8),
+    ];
+    expect(doc.addLasso(square), isTrue);
+    expect(doc.addLasso(square.reversed.toList()), isTrue);
+    expect(doc.lasso[0], doc.lasso[1]);
+    expect(doc.transformed, isTrue);
+    final copy = doc.copy()..lasso.first.add(const Offset(0, 0));
+    expect(doc.lasso.first.length, 4);
+    expect(copy.lasso.first.length, 5);
+  });
+
+  test('freehand cut keeps only what is inside the outline', () async {
+    final source = img.Image(width: 40, height: 40, numChannels: 4);
+    img.fill(source, color: img.ColorRgba8(255, 0, 0, 255));
+    final codec = await editorCodec(Uint8List.fromList(img.encodePng(source)));
+    final frame = (await codec.getNextFrame()).image;
+    final doc = EditDocument()
+      ..addLasso([
+        const Offset(.25, .25),
+        const Offset(.75, .25),
+        const Offset(.75, .75),
+        const Offset(.25, .75),
+      ]);
+    final output = await renderEditorFrame(frame, doc, pixels: 64);
+    final bytes = await output.toByteData(format: ui.ImageByteFormat.png);
+    final pixels = img.decodePng(bytes!.buffer.asUint8List())!;
+    expect(pixels.getPixel(32, 32).a, 255);
+    expect(pixels.getPixel(2, 2).a, 0);
+    expect(pixels.getPixel(61, 32).a, 0);
+    output.dispose();
+    frame.dispose();
+    codec.dispose();
+  });
+
   test(
     'animated effects export all selected frames with preserved timing',
     () async {

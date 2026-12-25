@@ -58,6 +58,9 @@ class EditDocument {
   double threshold = 238, feather = 14, speckle = 24;
   List<InkStroke> strokes = [];
   List<TextLayer> texts = [];
+
+  /// Freehand outlines in canvas coordinates; everything outside them is cut away.
+  List<List<Offset>> lasso = [];
   EditDocument copy() => EditDocument()
     ..rotation = rotation
     ..crop = crop
@@ -83,7 +86,8 @@ class EditDocument {
     ..strokes = strokes
         .map((s) => InkStroke([...s.points], s.width, s.restore))
         .toList()
-    ..texts = texts.map((t) => t.copy()).toList();
+    ..texts = texts.map((t) => t.copy()).toList()
+    ..lasso = lasso.map((loop) => [...loop]).toList();
   bool get transformed =>
       rotation != 0 ||
       crop != const Rect.fromLTWH(0, 0, 1, 1) ||
@@ -101,7 +105,23 @@ class EditDocument {
       outline ||
       shadow ||
       strokes.isNotEmpty ||
+      lasso.isNotEmpty ||
       texts.isNotEmpty;
+
+  /// Adds a closed freehand outline; ignores accidental taps and tiny scribbles.
+  bool addLasso(List<Offset> points) {
+    if (points.length < 3) return false;
+    var area = 0.0;
+    for (var i = 0; i < points.length; i++) {
+      final a = points[i], b = points[(i + 1) % points.length];
+      area += a.dx * b.dy - b.dx * a.dy;
+    }
+    if (area.abs() < .0005) return false;
+    // One winding direction so overlapping outlines merge instead of cancelling out.
+    lasso.add(area < 0 ? points.reversed.toList() : [...points]);
+    return true;
+  }
+
   String get pixelSignature =>
       '$removeLightBackground/$threshold/$feather/$cleanup/$speckle/$autoFit/$sharpen';
   void preset(String name) {

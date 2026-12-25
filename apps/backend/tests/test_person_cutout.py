@@ -1,0 +1,71 @@
+import io
+import subprocess
+from pathlib import Path
+
+from foundry.config import get_settings
+from foundry.images import background_cutout
+from foundry.schemas import MediaOptions
+from foundry.sticker import finish_sticker
+from PIL import Image, ImageDraw
+
+from .test_packs import image_bytes
+
+
+def png(image: Image.Image) -> bytes:
+    output = io.BytesIO()
+    image.save(output, format="PNG")
+    return output.getvalue()
+
+
+def cutout() -> bytes:
+    """What a background remover returns: an opaque subject on a transparent canvas."""
+    image = Image.new("RGBA", (200, 320))
+    ImageDraw.Draw(image).rectangle((50, 60, 149, 259), fill=(30, 70, 150, 255))
+    return png(image)
+
+
+def check_sticker(content: bytes) -> None:
+    """Only the subject remains, cropped tight, with a white border on a transparent background."""
+    sticker = Image.open(io.BytesIO(content)).convert("RGBA")
+    width, height = sticker.size
+    assert 100 < width < 130 and 200 < height < 230
+    assert sticker.getpixel((0, 0))[3] == 0
+    assert sticker.getpixel((width // 2, height // 2)) == (30, 70, 150, 255)
+    edge = next(x for x in range(width) if sticker.getpixel((x, height // 2))[3] == 255)
+    assert min(sticker.getpixel((edge + 1, height // 2))[:3]) > 240
+
+
+def test_finish_adds_a_white_border_around_the_cropped_subject():
+    check_sticker(finish_sticker(cutout()))
+
+
+def test_finish_rejects_an_almost_empty_cutout():
+    assert finish_sticker(png(Image.new("RGBA", (200, 200)))) is None
+
+
+def test_person_mode_runs_its_own_command_and_finishes_the_sticker(client, monkeypatch):
+    get_settings().person_cutout_command = "segment {input} {output}"
+    calls = []
+
+    def provider(args, **kwargs):
+        calls.append(args[0])
+        Path(args[-1]).write_bytes(cutout())
+
+    monkeypatch.setattr(subprocess, "run", provider)
+    check_sticker(background_cutout(image_bytes(), MediaOptions(backgroundRemovalMode="person")))
+    assert calls == ["segment"]
+
+
+def test_person_mode_falls_back_when_the_model_fails(client, monkeypatch):
+    get_settings().person_cutout_command = "segment {input} {output}"
+
+    def provider(args, **kwargs):
+        raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+
+    monkeypatch.setattr(subprocess, "run", provider)
+    output = background_cutout(
+        image_bytes(), MediaOptions(backgroundRemovalMode="person", backgroundRemovalFeather=0)
+    )
+    alpha = Image.open(io.BytesIO(output)).convert("RGBA").getchannel("A")
+    assert alpha.getpixel((0, 0)) == 0
+    assert alpha.getpixel((15, 15)) == 255
