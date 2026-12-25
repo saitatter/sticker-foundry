@@ -14,6 +14,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 
 ### Fixes
 
+- **Smooth on high refresh rate screens:** the Android app now runs at your screen's refresh rate, such as 90, 120 or 144 Hz, instead of staying at 60 Hz on some phones.
 - **Faster on large libraries:** activity loads one page at a time and offline refresh reads all stickers at once. Existing 2.0.0 databases are upgraded in place when the server starts.
 - **Replace images without timeouts:** replacing a sticker image now runs in the background queue with progress, like a new upload, and two browser tabs no longer sign each other out.
 - **Keep less sensitive data around:** password reset links are removed from the job queue once sent, old jobs, sessions and export archives are cleaned up automatically, and production requires its own database password.
