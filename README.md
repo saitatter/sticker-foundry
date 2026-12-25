@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/saitatter/sticker-foundry/actions/workflows/tests.yml"><img src="https://github.com/saitatter/sticker-foundry/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
   <a href="https://github.com/saitatter/sticker-foundry/releases"><img src="https://img.shields.io/github/v/release/saitatter/sticker-foundry?label=release&color=00696e" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20Linux%20%7C%20Web-2563eb" alt="Platforms">
+  <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-2563eb" alt="Platforms">
   <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-3.50.4-02569B?logo=flutter&logoColor=white" alt="Flutter 3.50.4"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white" alt="Python 3.13"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a" alt="License: MIT"></a>
@@ -75,11 +75,12 @@ Get the latest build from the **[Releases page](https://github.com/saitatter/sti
 | --- | --- |
 | **Android** | `sticker-foundry-android.apk`, or `sticker-foundry-android-debug.apk` when release signing is unavailable |
 | **Windows** (`x64`) | `sticker-foundry-windows.zip` |
+| **macOS** (untested) | `sticker-foundry-macos.zip`; it can arrive after the other downloads |
 | **Linux** (`x64`) | `sticker-foundry-linux.tar.gz` |
 | **Web** | Served by the Docker web service, or `sticker-foundry-web.tar.gz` |
 | **Server** | `sticker-foundry-server-package.tar.gz` with the source and Docker files |
 
-There are no prebuilt macOS or iOS apps. WhatsApp import works on Android only.
+The macOS app is not notarized, so macOS may block it on first start. There is no prebuilt iOS app. WhatsApp import works on Android only.
 
 ## Run the server
 

@@ -147,6 +147,30 @@ jobs:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         shell: bash
         run: gh release upload "$RELEASE_TAG" dist/* --clobber
+  # Untested, and not needed by publish: a missing macOS runner must not hold the release.
+  macos:
+    needs: prepare
+    if: inputs.dry_run == false
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          cache: true
+      - name: Build and package
+        run: |
+          (cd apps/client && flutter build macos --release)
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent apps/client/build/macos/Build/Products/Release/*.app dist/sticker-foundry-macos.zip
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release upload "$RELEASE_TAG" dist/* --clobber
   publish:
     needs: [prepare, packages, artifacts]
     if: inputs.dry_run == false
