@@ -87,6 +87,12 @@ class _ImageEditorState extends State<ImageEditor>
   Rect startCrop = const Rect.fromLTWH(0, 0, 1, 1);
   int selectedText = -1, cropCorner = -1;
   List<Offset> lassoDraft = [];
+  Offset? loupeCanvasPoint, loupeLocalPoint;
+  bool get usesLoupe => [
+    EditorTool.freehand,
+    EditorTool.erase,
+    EditorTool.restore,
+  ].contains(tool);
   String background = 'none';
   double fps = 15, quality = 82;
   double get threshold => doc.threshold;
@@ -561,6 +567,8 @@ class _ImageEditorState extends State<ImageEditor>
       tool = value;
       zoom = 1;
       pan = Offset.zero;
+      loupeCanvasPoint = null;
+      loupeLocalPoint = null;
     });
   }
 
@@ -628,8 +636,23 @@ class _ImageEditorState extends State<ImageEditor>
                       baseZoom = zoom;
                       basePan = pan;
                       startFocal = details.localFocalPoint;
-                      if (details.pointerCount > 1) return;
+                      if (details.pointerCount > 1) {
+                        setState(() {
+                          loupeCanvasPoint = null;
+                          loupeLocalPoint = null;
+                        });
+                        return;
+                      }
                       startPoint = point(startFocal, size);
+                      if (usesLoupe) {
+                        setState(() {
+                          loupeCanvasPoint = Offset(
+                            startPoint.dx.clamp(0, 1),
+                            startPoint.dy.clamp(0, 1),
+                          );
+                          loupeLocalPoint = startFocal;
+                        });
+                      }
                       startCrop = doc.crop;
                       cropCorner = -1;
                       if (tool == EditorTool.crop) {
@@ -678,22 +701,28 @@ class _ImageEditorState extends State<ImageEditor>
                             tool == EditorTool.move) {
                           zoom = (baseZoom * details.scale).clamp(1, 6);
                           pan = basePan + details.localFocalPoint - startFocal;
+                          loupeCanvasPoint = null;
+                          loupeLocalPoint = null;
                           return;
                         }
                         final p = point(details.localFocalPoint, size);
+                        final clamped = Offset(
+                          p.dx.clamp(0, 1),
+                          p.dy.clamp(0, 1),
+                        );
+                        if (usesLoupe) {
+                          loupeCanvasPoint = clamped;
+                          loupeLocalPoint = details.localFocalPoint;
+                        }
                         if (tool == EditorTool.freehand) {
-                          lassoDraft.add(
-                            Offset(p.dx.clamp(0, 1), p.dy.clamp(0, 1)),
-                          );
+                          lassoDraft.add(clamped);
                         }
                         if ([
                               EditorTool.erase,
                               EditorTool.restore,
                             ].contains(tool) &&
                             doc.strokes.isNotEmpty) {
-                          doc.strokes.last.points.add(
-                            Offset(p.dx.clamp(0, 1), p.dy.clamp(0, 1)),
-                          );
+                          doc.strokes.last.points.add(clamped);
                         }
                         if (tool == EditorTool.text && selectedText >= 0) {
                           doc.texts[selectedText].position = Offset(
@@ -737,9 +766,13 @@ class _ImageEditorState extends State<ImageEditor>
                       });
                     },
                     onScaleEnd: (_) {
-                      if (tool != EditorTool.freehand) return;
                       final points = lassoDraft;
-                      setState(() => lassoDraft = []);
+                      setState(() {
+                        loupeCanvasPoint = null;
+                        loupeLocalPoint = null;
+                        if (tool == EditorTool.freehand) lassoDraft = [];
+                      });
+                      if (tool != EditorTool.freehand) return;
                       // Pinch gestures draw nothing; only a single-finger loop is kept.
                       if (points.length < 3) return;
                       checkpoint();
@@ -764,6 +797,11 @@ class _ImageEditorState extends State<ImageEditor>
                           selectedText,
                           tool == EditorTool.text,
                           lassoDraft,
+                          compare ? null : loupeCanvasPoint,
+                          loupeLocalPoint,
+                          [EditorTool.erase, EditorTool.restore].contains(tool)
+                              ? brush
+                              : null,
                         ),
                         child: preview == null
                             ? Center(

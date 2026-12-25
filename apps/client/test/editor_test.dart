@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:sticker_foundry/editor/editor_document.dart';
+import 'package:sticker_foundry/editor/editor_painter.dart';
 import 'package:sticker_foundry/editor/editor_renderer.dart';
 
 void main() {
@@ -257,6 +258,60 @@ void main() {
     frame.dispose();
     codec.dispose();
   });
+
+  test('magnifier loupe moves away from the top-left corner when covered', () {
+    const viewport = ui.Size(400, 400);
+    final normal = ViewportPainter.loupeCenter(
+      viewport,
+      const Offset(250, 250),
+      50,
+    );
+    final shifted = ViewportPainter.loupeCenter(
+      viewport,
+      const Offset(40, 40),
+      50,
+    );
+    expect(normal.dx, lessThan(100));
+    expect(shifted.dx, greaterThan(300));
+  });
+
+  test(
+    'viewport painter draws a zoomed loupe for freehand and brush edits',
+    () async {
+      final source = img.Image(width: 64, height: 64, numChannels: 4);
+      img.fill(source, color: img.ColorRgba8(0, 120, 220, 255));
+      final codec = await editorCodec(
+        Uint8List.fromList(img.encodePng(source)),
+      );
+      final frame = (await codec.getNextFrame()).image;
+      for (final brush in [null, .06]) {
+        final recorder = ui.PictureRecorder();
+        ViewportPainter(
+          frame,
+          EditDocument(),
+          false,
+          Offset.zero,
+          1,
+          -1,
+          false,
+          const [],
+          const Offset(.5, .5),
+          const Offset(200, 200),
+          brush,
+        ).paint(ui.Canvas(recorder), const ui.Size(300, 300));
+        final picture = recorder.endRecording();
+        final rendered = await picture.toImage(300, 300);
+        final bytes = await rendered.toByteData(format: ui.ImageByteFormat.png);
+        final pixels = img.decodePng(bytes!.buffer.asUint8List())!;
+        // Loupe center in the top-left corner displays the zoomed blue subject.
+        expect(pixels.getPixel(62, 62).b, greaterThan(150));
+        rendered.dispose();
+        picture.dispose();
+      }
+      frame.dispose();
+      codec.dispose();
+    },
+  );
 
   test(
     'animated effects export all selected frames with preserved timing',

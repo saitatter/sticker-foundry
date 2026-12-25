@@ -385,6 +385,8 @@ class ViewportPainter extends CustomPainter {
   final double zoom;
   final int selected;
   final List<Offset> lassoDraft;
+  final Offset? loupePoint, loupeScreenPoint;
+  final double? loupeBrush;
   ViewportPainter(
     this.source,
     this.doc,
@@ -394,7 +396,127 @@ class ViewportPainter extends CustomPainter {
     this.selected,
     this.text, [
     this.lassoDraft = const [],
+    this.loupePoint,
+    this.loupeScreenPoint,
+    this.loupeBrush,
   ]);
+
+  static Offset loupeCenter(Size viewport, Offset? pointer, double radius) {
+    const margin = 14.0;
+    final avoidLeft =
+        pointer != null &&
+        pointer.dx < radius * 2 + margin * 2 &&
+        pointer.dy < radius * 2 + margin * 2;
+    return Offset(
+      avoidLeft ? viewport.width - radius - margin : radius + margin,
+      radius + margin,
+    );
+  }
+
+  void _paintCheckerboard(Canvas canvas, double side) {
+    for (double y = 0; y < side; y += 16) {
+      for (double x = 0; x < side; x += 16) {
+        canvas.drawRect(
+          Rect.fromLTWH(x, y, 16, 16),
+          Paint()
+            ..color = ((x / 16).floor() + (y / 16).floor()).isEven
+                ? const Color(0xffdce4e3)
+                : const Color(0xfff4f7f6),
+        );
+      }
+    }
+  }
+
+  void _paintLoupe(Canvas canvas, Size size, double side) {
+    final target = loupePoint;
+    if (target == null || source == null) return;
+    final radius = (math.min(size.width, size.height) * .16).clamp(44.0, 64.0);
+    final center = loupeCenter(size, loupeScreenPoint, radius);
+    final loupeZoom = math.max(2.4, zoom * 1.8);
+    final oval = Rect.fromCircle(center: center, radius: radius);
+
+    canvas.drawCircle(
+      center + const Offset(0, 2),
+      radius + 1,
+      Paint()
+        ..color = Colors.black45
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.save();
+    canvas.clipPath(Path()..addOval(oval));
+    canvas.drawRect(oval, Paint()..color = const Color(0xff151d20));
+    canvas.translate(
+      center.dx - target.dx * side * loupeZoom,
+      center.dy - target.dy * side * loupeZoom,
+    );
+    canvas.scale(loupeZoom);
+    _paintCheckerboard(canvas, side);
+    MediaPainter(
+      source!,
+      doc,
+      false,
+      null,
+      lassoDraft,
+    ).paint(canvas, Size.square(side));
+    canvas.restore();
+
+    if (loupeBrush != null) {
+      final brushRadius = (loupeBrush! * side * loupeZoom / 2).clamp(
+        3.0,
+        radius - 4,
+      );
+      canvas.drawCircle(
+        center,
+        brushRadius,
+        Paint()
+          ..color = Colors.black54
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+      canvas.drawCircle(
+        center,
+        brushRadius,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+    } else {
+      for (final pass in const [(Colors.black54, 3.0), (Colors.white, 1.5)]) {
+        final p = Paint()
+          ..color = pass.$1
+          ..strokeWidth = pass.$2
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(
+          center + const Offset(-8, 0),
+          center + const Offset(8, 0),
+          p,
+        );
+        canvas.drawLine(
+          center + const Offset(0, -8),
+          center + const Offset(0, 8),
+          p,
+        );
+      }
+    }
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = Colors.black54
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4,
+    );
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (source == null) return;
@@ -407,17 +529,7 @@ class ViewportPainter extends CustomPainter {
     canvas.translate(side / 2, side / 2);
     canvas.scale(zoom);
     canvas.translate(-side / 2, -side / 2);
-    for (double y = 0; y < side; y += 16) {
-      for (double x = 0; x < side; x += 16) {
-        canvas.drawRect(
-          Rect.fromLTWH(x, y, 16, 16),
-          Paint()
-            ..color = ((x / 16).floor() + (y / 16).floor()).isEven
-                ? const Color(0xffdce4e3)
-                : const Color(0xfff4f7f6),
-        );
-      }
-    }
+    _paintCheckerboard(canvas, side);
     MediaPainter(
       source!,
       doc,
@@ -426,6 +538,7 @@ class ViewportPainter extends CustomPainter {
       lassoDraft,
     ).paint(canvas, Size.square(side));
     canvas.restore();
+    _paintLoupe(canvas, size, side);
   }
 
   @override
