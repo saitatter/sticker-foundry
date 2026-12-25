@@ -224,6 +224,23 @@ def upload_sticker(
     )
 
 
+def queue_media(db, user_id, pack_id, file, options, version, *, replace_id=None):
+    from .jobs import assert_queue_capacity, enqueue
+
+    pack = Access(db, user_id).get(pack_id, permission="edit", lock=True)
+    check_version(pack, version)
+    if replace_id:
+        find_sticker(db, pack_id, replace_id)
+    elif len(stickers(db, pack_id)) >= 30:
+        fail(400, "A pack can contain at most 30 stickers")
+    assert_queue_capacity(db)
+    raw = upload_bytes(file)
+    key = get_storage().safe_key(f"{get_settings().s3_prefix}/jobs/{uuid4()}/input")
+    stage_file(db, key, raw)
+    payload = {"inputKey": key, "options": options.model_dump(), "replaceId": replace_id}
+    return enqueue(db, user_id, "media", payload, pack_id=pack_id)
+
+
 @router.post("/{pack_id}/stickers/jobs", status_code=202)
 def queue_upload(
     pack_id: str,
@@ -233,17 +250,21 @@ def queue_upload(
     user: User = Depends(current_user),
     db: Session = db_dependency,
 ):
-    from .jobs import assert_queue_capacity, enqueue
+    return queue_media(db, user.id, pack_id, file, options, request.headers.get("if-match"))
 
-    pack = Access(db, user.id).get(pack_id, permission="edit", lock=True)
-    check_version(pack, request.headers.get("if-match"))
-    if len(stickers(db, pack_id)) >= 30:
-        fail(400, "A pack can contain at most 30 stickers")
-    assert_queue_capacity(db)
-    raw = upload_bytes(file)
-    key = get_storage().safe_key(f"{get_settings().s3_prefix}/jobs/{uuid4()}/input")
-    stage_file(db, key, raw)
-    return enqueue(db, user.id, "media", {"inputKey": key, "options": options.model_dump()}, pack_id=pack_id)
+
+@router.put("/{pack_id}/stickers/{sticker_id}/file/jobs", status_code=202)
+def queue_replacement(
+    pack_id: str,
+    sticker_id: str,
+    request: Request,
+    file: UploadFile = File(...),
+    options: MediaOptions = Depends(media_options),
+    user: User = Depends(current_user),
+    db: Session = db_dependency,
+):
+    version = request.headers.get("if-match")
+    return queue_media(db, user.id, pack_id, file, options, version, replace_id=sticker_id)
 
 
 @router.put("/{pack_id}/stickers/{sticker_id}/file")

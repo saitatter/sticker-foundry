@@ -483,7 +483,7 @@ class FoundryStore extends ChangeNotifier {
     final path = tray
         ? 'packs/$packId/tray-icon'
         : replace != null
-        ? 'packs/$packId/stickers/$replace/file'
+        ? 'packs/$packId/stickers/$replace/file/jobs'
         : 'packs/$packId/stickers/jobs';
     final result = await api.request(
       path,
@@ -493,7 +493,7 @@ class FoundryStore extends ChangeNotifier {
       fields: options,
       version: '${detail['imageDataVersion']}',
     );
-    if (!tray && replace == null) {
+    if (!tray) {
       await track({...object(result), 'label': filename}, packId);
     }
     images.clear();

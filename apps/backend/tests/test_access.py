@@ -60,3 +60,21 @@ def test_a_pack_with_stickers_cannot_change_between_static_and_animated(client, 
     upload(client, headers, pack["id"])
     response = client.patch(f"/api/packs/{pack['id']}", headers=headers, json={"isAnimated": True})
     assert response.status_code == 400
+
+
+def test_a_queued_replacement_keeps_the_sticker_and_changes_its_image(client, owner):
+    _, headers = owner
+    pack = make_pack(client, headers)
+    row = upload(client, headers, pack["id"])
+
+    job = client.put(
+        f"/api/packs/{pack['id']}/stickers/{row['id']}/file/jobs",
+        headers=headers,
+        files={"file": ("new.png", image_bytes(2), "image/png")},
+        data={"backgroundRemovalMode": "none"},
+    )
+
+    assert job.status_code == 202, job.text
+    stickers = client.get(f"/api/packs/{pack['id']}", headers=headers).json()["stickers"]
+    assert [item["id"] for item in stickers] == [row["id"]]
+    assert stickers[0]["sha256"] != row["sha256"]

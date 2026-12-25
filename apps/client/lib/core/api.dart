@@ -68,23 +68,32 @@ class FoundryApi {
   String? refreshToken;
   Future<void> Function(Json)? onRefresh;
   Future<void>? _refreshing;
-  FoundryApi(this.baseUrl, {http.Client? client})
+  // Browsers keep the refresh token in a cookie that every tab shares.
+  final bool cookieSession;
+  FoundryApi(this.baseUrl, {http.Client? client, this.cookieSession = kIsWeb})
     : client = client ?? platform.createClient();
 
   Future<void> refresh({Duration timeout = const Duration(seconds: 90)}) =>
       _refreshing ??= _refresh(timeout).whenComplete(() => _refreshing = null);
   Future<void> _refresh(Duration timeout) async {
-    final data = object(
-      await request(
-        'auth/refresh',
-        method: 'POST',
-        data: kIsWeb ? {} : {'refreshToken': refreshToken},
-        auth: false,
-        timeout: timeout,
-      ),
+    Future<dynamic> exchange() => request(
+      'auth/refresh',
+      method: 'POST',
+      data: cookieSession ? {} : {'refreshToken': refreshToken},
+      auth: false,
+      timeout: timeout,
     );
+    Json data;
+    try {
+      data = object(await exchange());
+    } on ApiError catch (e) {
+      if (!cookieSession || e.status != 401) rethrow;
+      // Another tab may have rotated the cookie while this request was in flight.
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      data = object(await exchange());
+    }
     accessToken = data['accessToken'];
-    if (!kIsWeb) refreshToken = data['refreshToken'];
+    if (!cookieSession) refreshToken = data['refreshToken'];
     await onRefresh?.call(data);
   }
 

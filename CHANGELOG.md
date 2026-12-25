@@ -14,6 +14,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 
 ### Fixes
 
+- **Replace images without timeouts:** replacing a sticker image now runs in the background queue with progress, like a new upload, and two browser tabs no longer sign each other out.
 - **Updatable Android app:** releases now require a signing key and publish only a signed APK. The 2.0.0 debug APK has to be uninstalled once before installing it.
 - **Keep less sensitive data around:** password reset links are removed from the job queue once sent, old jobs, sessions and export archives are cleaned up automatically, and production requires its own database password.
 - **Upload larger images on the web:** the bundled proxy accepts uploads up to the server limit instead of stopping at 1 MB, and rate limits and audit entries use each visitor's address instead of the proxy's.

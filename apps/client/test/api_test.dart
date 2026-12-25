@@ -141,4 +141,21 @@ void main() {
       ),
     );
   });
+
+  test('a browser tab retries a refresh that another tab overtook', () async {
+    var calls = 0;
+    final api = FoundryApi(
+      'http://server/api/',
+      cookieSession: true,
+      client: MockClient((_) async {
+        calls++;
+        return calls == 1
+            ? http.Response('{"message":"expired"}', 401)
+            : http.Response('{"accessToken":"next","user":{}}', 201);
+      }),
+    );
+    await api.refresh();
+    expect(api.accessToken, 'next');
+    expect(calls, 2);
+  });
 }

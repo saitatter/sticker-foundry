@@ -107,9 +107,8 @@ def process_job(self, job_id):
                 storage = get_storage()
                 raw = storage.read(payload["inputKey"])
                 report_progress(job_id, token, 30)
-                result = apply_upload(
-                    db, user_id, pack_id, raw, MediaOptions.model_validate(payload["options"])
-                )
+                options = MediaOptions.model_validate(payload["options"])
+                result = apply_upload(db, user_id, pack_id, raw, options, replace_id=payload.get("replaceId"))
                 after_commit(db, lambda: storage.delete(payload["inputKey"]))
             elif kind == "export":
                 from .access import Access

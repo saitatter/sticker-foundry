@@ -101,7 +101,7 @@ class RequestSafety:
                             kind, maximum = path, 120
                         elif method in {"POST", "PUT"} and any(
                             path.endswith(suffix)
-                            for suffix in ("/stickers", "/stickers/jobs", "/file", "/tray-icon")
+                            for suffix in ("/stickers", "/stickers/jobs", "/file", "/file/jobs", "/tray-icon")
                         ):
                             kind, maximum = "upload", 20
                         if kind:
