@@ -28,12 +28,12 @@ Future<ImportSelection?> chooseFolder() async {
         ),
     ], limited: data['limited'] == true);
   }
-  final path = await FilePicker.getDirectoryPath();
-  if (path == null) return null;
+  final uri = await FilePicker.pickDirectory();
+  if (uri == null) return null;
   final files = <ImportSource>[];
   var examined = 0;
-  await for (final entity in Directory(
-    path,
+  await for (final entity in Directory.fromUri(
+    uri,
   ).list(recursive: true, followLinks: false)) {
     examined++;
     if (entity is File &&

@@ -1,6 +1,6 @@
 # Development
 
-Install Flutter 3.47.7, Python 3.13, uv and Docker Compose. Run `uv sync --project apps/backend --locked`, and `flutter pub get` in `apps/client`. Browser tests and Android automation are Python development dependencies; Playwright bundles its own internal driver, so Node/npm do not need to be installed separately.
+Install Flutter 3.50.4, Python 3.13, uv and Docker Compose. Run `uv sync --project apps/backend --locked`, and `flutter pub get` in `apps/client`. Browser tests and Android automation are Python development dependencies; Playwright bundles its own internal driver, so Node/npm do not need to be installed separately.
 
 ## API and workers
 
