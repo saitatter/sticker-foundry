@@ -250,6 +250,28 @@ def test_live_accounts_workers_collaboration_and_exports():
                     201,
                 )
             )
+            found = api(None, f"public/packs?q={prefix}&show=needs-work&sort=stickers&limit=5")
+            assert [row["id"] for row in found] == [source["id"]]
+            preview = completed(
+                owner,
+                api(
+                    owner,
+                    "imports/cutout/jobs",
+                    "POST",
+                    expected=202,
+                    files={"file": ("photo.png", image_bytes(), "image/png")},
+                    fields={"backgroundRemovalMode": "threshold"},
+                ),
+            )
+            cutout = api(owner, f"imports/cutout/jobs/{preview['id']}/file")
+            assert Image.open(io.BytesIO(cutout)).format == "PNG"
+            api(owner, f"teams/{team['id']}", "DELETE")
+            leaving = account("leaving")
+            own = api(leaving, "packs", "POST", {"name": prefix, "publisher": "Gone", "isPublic": True}, 201)
+            api(leaving, "teams", "POST", {"name": prefix}, 201)
+            api(leaving, "auth/account/delete", "POST", {"password": password})
+            api(leaving, "auth/me", expected=401)
+            api(None, f"public/packs/{own['id']}", expected=404)
         finally:
             for session, pack_id in reversed(created):
                 api(session, f"packs/{pack_id}", "DELETE")
