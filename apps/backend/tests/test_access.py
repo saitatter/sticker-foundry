@@ -78,3 +78,39 @@ def test_a_queued_replacement_keeps_the_sticker_and_changes_its_image(client, ow
     stickers = client.get(f"/api/packs/{pack['id']}", headers=headers).json()["stickers"]
     assert [item["id"] for item in stickers] == [row["id"]]
     assert stickers[0]["sha256"] != row["sha256"]
+
+
+def test_discovery_searches_filters_sorts_and_pages(client, owner):
+    _, headers = owner
+
+    def pack(name, stickers=0, **options):
+        body = {"name": name, "publisher": "QA", "isPublic": True, **options}
+        pack_id = client.post("/api/packs", headers=headers, json=body).json()["id"]
+        for index in range(stickers):
+            client.post(
+                f"/api/packs/{pack_id}/stickers",
+                headers=headers,
+                files={"file": ("a.png", image_bytes(index), "image/png")},
+                data={"backgroundRemovalMode": "none"},
+            )
+
+    pack("Birds", 3)
+    pack("ants", 1)
+    pack("Cats 100%", 3, requiresApproval=True)
+    pack("Dogs", isAnimated=True)
+    pack("Hidden", isPublic=False)
+
+    def names(**params):
+        response = client.get("/api/public/packs", params=params)
+        assert response.status_code == 200, response.text
+        return [row["name"] for row in response.json()]
+
+    assert names() == ["Dogs", "Cats 100%", "ants", "Birds"]
+    assert names(sort="name") == ["ants", "Birds", "Cats 100%", "Dogs"]
+    assert names(sort="name", limit=2, offset=1) == ["Birds", "Cats 100%"]
+    assert names(sort="stickers")[:2] == ["Birds", "ants"]
+    assert names(q="BIRD") == ["Birds"] and names(q="0%") == ["Cats 100%"] and names(q="hid") == []
+    assert names(show="ready") == ["Birds"]
+    assert names(show="needs-work", sort="name") == ["ants", "Cats 100%", "Dogs"]
+    assert names(show="animated") == ["Dogs"]
+    assert client.get("/api/public/packs", params={"limit": 101}).status_code == 400

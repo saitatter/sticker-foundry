@@ -221,11 +221,7 @@ class _HomeState extends State<Home> {
   void initState() {
     super.initState();
     readParameters();
-    if (tab == 1) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) discover();
-      });
-    }
+    discoverAfterBuild();
   }
 
   @override
@@ -237,6 +233,7 @@ class _HomeState extends State<Home> {
           (entry) => widget.parameters[entry.key] != entry.value,
         )) {
       readParameters();
+      discoverAfterBuild();
     }
   }
 
@@ -284,9 +281,30 @@ class _HomeState extends State<Home> {
     }
   }
 
-  Future<void> discover() => s.run(() async {
-    s.publicPacks = objects(await s.api.request('public/packs', auth: false));
-  });
+  Future<void> discover({bool more = false}) => s.run(
+    () => s.discover(
+      query: query,
+      show:
+          const {
+            'Ready': 'ready',
+            'Needs work': 'needs-work',
+            'Static': 'static',
+            'Animated': 'animated',
+          }[filter] ??
+          'all',
+      sort:
+          const {'Name': 'name', 'Sticker count': 'stickers'}[sort] ??
+          'updated',
+      more: more,
+    ),
+  );
+  void discoverAfterBuild() {
+    if (tab != 1) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) discover();
+    });
+  }
+
   void select(int v) {
     context.go(
       v == 0
@@ -513,8 +531,7 @@ class _HomeState extends State<Home> {
                                 'All',
                                 'Static',
                                 'Animated',
-                                'Public',
-                                'Private',
+                                if (tab == 0) ...['Public', 'Private'],
                                 'Ready',
                                 'Needs work',
                               ]
@@ -547,38 +564,49 @@ class _HomeState extends State<Home> {
               Expanded(
                 child: Builder(
                   builder: (_) {
+                    // The server already searched, filtered and sorted public packs.
                     final rows = (tab == 1 ? s.publicPacks : s.library)
                         .where(
                           (p) =>
+                              tab == 1 ||
                               '${p['name']} ${p['publisher']} ${p['description']}'
-                                  .toLowerCase()
-                                  .contains(query.toLowerCase()) &&
-                              (filter == 'All' ||
-                                  filter == 'Ready' &&
-                                      (p['canExport'] == true ||
-                                          p['canExport'] == null &&
-                                              (p['stickerCount'] ?? 0) >= 3) ||
-                                  filter == 'Needs work' &&
-                                      (p['canExport'] == false ||
-                                          p['canExport'] == null &&
-                                              (p['stickerCount'] ?? 0) < 3) ||
-                                  filter == 'Animated' &&
-                                      p['isAnimated'] == true ||
-                                  filter == 'Static' &&
-                                      p['isAnimated'] != true ||
-                                  filter == 'Public' && p['isPublic'] == true ||
-                                  filter == 'Private' && p['isPublic'] != true),
+                                      .toLowerCase()
+                                      .contains(query.toLowerCase()) &&
+                                  (filter == 'All' ||
+                                      filter == 'Ready' &&
+                                          (p['canExport'] == true ||
+                                              p['canExport'] == null &&
+                                                  (p['stickerCount'] ?? 0) >=
+                                                      3) ||
+                                      filter == 'Needs work' &&
+                                          (p['canExport'] == false ||
+                                              p['canExport'] == null &&
+                                                  (p['stickerCount'] ?? 0) <
+                                                      3) ||
+                                      filter == 'Animated' &&
+                                          p['isAnimated'] == true ||
+                                      filter == 'Static' &&
+                                          p['isAnimated'] != true ||
+                                      filter == 'Public' &&
+                                          p['isPublic'] == true ||
+                                      filter == 'Private' &&
+                                          p['isPublic'] != true),
                         )
                         .toList();
-                    rows.sort(
-                      (a, b) => sort == 'Name'
-                          ? '${a['name']}'.compareTo('${b['name']}')
-                          : sort == 'Sticker count'
-                          ? ((b['stickerCount'] ?? 0) as num).compareTo(
-                              (a['stickerCount'] ?? 0) as num,
-                            )
-                          : '${b['updatedAt']}'.compareTo('${a['updatedAt']}'),
-                    );
+                    if (tab == 0) {
+                      rows.sort(
+                        (a, b) => sort == 'Name'
+                            ? '${a['name']}'.compareTo('${b['name']}')
+                            : sort == 'Sticker count'
+                            ? ((b['stickerCount'] ?? 0) as num).compareTo(
+                                (a['stickerCount'] ?? 0) as num,
+                              )
+                            : '${b['updatedAt']}'.compareTo(
+                                '${a['updatedAt']}',
+                              ),
+                      );
+                    }
+                    final more = tab == 1 && s.morePublicPacks;
                     if (rows.isEmpty) {
                       return Center(
                         child: Column(
@@ -612,8 +640,19 @@ class _HomeState extends State<Home> {
                               crossAxisSpacing: 12,
                               mainAxisSpacing: 12,
                             ),
-                        itemCount: rows.length,
+                        itemCount: rows.length + (more ? 1 : 0),
                         itemBuilder: (_, i) {
+                          if (i == rows.length) {
+                            return Center(
+                              child: OutlinedButton.icon(
+                                onPressed: s.busy
+                                    ? null
+                                    : () => discover(more: true),
+                                icon: const Icon(Icons.expand_more),
+                                label: const Text('Load more packs'),
+                              ),
+                            );
+                          }
                           final p = rows[i];
                           return Card(
                             child: InkWell(

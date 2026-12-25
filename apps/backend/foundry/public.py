@@ -4,14 +4,14 @@ from typing import Literal
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .access import pack_counts, public_pack, public_summary
 from .common import fail
 from .db import db_dependency
 from .exports import build_wastickers, build_zip, export_stickers
-from .models import Pack
+from .models import Pack, Sticker
 from .packs import cover_response, find_sticker
 from .storage import get_storage
 
@@ -19,8 +19,44 @@ router = APIRouter(prefix="/public/packs", tags=["Public packs"])
 
 
 @router.get("")
-def discover(db: Session = db_dependency):
-    rows = list(db.scalars(select(Pack).where(Pack.is_public.is_(True)).order_by(Pack.updated_at.desc())))
+def discover(
+    q: str = Query("", max_length=128),
+    show: Literal["all", "ready", "needs-work", "static", "animated"] = "all",
+    sort: Literal["updated", "name", "stickers"] = "updated",
+    limit: int = Query(100, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: Session = db_dependency,
+):
+    released = (
+        select(func.count())
+        .where(
+            Sticker.pack_id == Pack.id,
+            or_(Pack.requires_approval.is_(False), Sticker.review_status == "APPROVED"),
+        )
+        .correlate(Pack)
+        .scalar_subquery()
+    )
+    query = select(Pack).where(Pack.is_public.is_(True))
+    if text := q.strip():
+        query = query.where(
+            or_(
+                *(
+                    field.icontains(text, autoescape=True)
+                    for field in (Pack.name, Pack.publisher, Pack.description)
+                )
+            )
+        )
+    if show in {"static", "animated"}:
+        query = query.where(Pack.is_animated.is_(show == "animated"))
+    elif show != "all":
+        ready = released.between(3, 30)
+        query = query.where(ready if show == "ready" else ~ready)
+    order = {
+        "updated": Pack.updated_at.desc(),
+        "name": func.lower(Pack.name),
+        "stickers": released.desc(),
+    }[sort]
+    rows = list(db.scalars(query.order_by(order, Pack.id).offset(offset).limit(limit)))
     counts = pack_counts(db, [row.id for row in rows])
     return [public_summary(db, row, counts=counts.get(row.id, (0, 0))) for row in rows]
 
