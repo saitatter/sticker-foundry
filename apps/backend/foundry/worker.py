@@ -126,10 +126,10 @@ def process_job(self, job_id):
                 after_commit(db, lambda: storage.delete(payload["inputKey"]))
             elif kind == "export":
                 from .access import Access
-                from .exports import build_zip
+                from .exports import build_archive
 
                 pack = Access(db, user_id).get(pack_id)
-                _, checksum = build_zip(db, pack)
+                _, checksum = build_archive(db, pack)
                 result = {"contentHash": checksum, "exportPath": f"/packs/{pack_id}/export"}
             elif kind == "email":
                 send_email(payload)
