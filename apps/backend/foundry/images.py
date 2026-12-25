@@ -177,6 +177,22 @@ def qualities(preferred: int | None) -> list[int]:
     )
 
 
+def best_fit(encode, choices: list[int], limit: int) -> bytes | None:
+    """Encode at the best quality that fits. Most images fit at the first choice; otherwise halve the rest."""
+    result = encode(choices[0])
+    if len(result) <= limit:
+        return result
+    best, low, high = None, 1, len(choices)
+    while low < high:
+        middle = (low + high) // 2
+        result = encode(choices[middle])
+        if len(result) <= limit:
+            best, high = result, middle
+        else:
+            low = middle + 1
+    return best
+
+
 def sample_animation(delays: list[int], options: MediaOptions) -> list[tuple[int, int]]:
     ends = np.cumsum(delays).tolist()
     total = ends[-1]
@@ -234,27 +250,34 @@ def process_image(
                 fail(400, "Animated frames must be at least 8ms and duration at most 10000ms")
         limit = 50 * 1024 if tray else (500 if animated else 100) * 1024
         preferred = options.animatedQuality if animated else options.staticQuality
-        for quality in qualities(preferred):
+
+        def encode(quality):
             output = io.BytesIO()
             frames[0].save(
                 output,
                 format="WEBP",
                 quality=quality,
-                # The highest effort costs seconds on transparent stills and saves no space.
-                method=6 if animated and not tray else 4,
+                # The highest effort is up to 30 times slower and saves almost no space.
+                method=4,
                 save_all=animated and not tray,
                 append_images=frames[1:] if animated and not tray else [],
                 duration=delays,
                 loop=0,
             )
-            result = output.getvalue()
-            if len(result) <= limit:
-                if animated and not tray:
-                    with Image.open(io.BytesIO(result)) as checked:
-                        if getattr(checked, "n_frames", 1) < 2:
-                            fail(400, "Animated edit must retain at least two distinct frames")
-                return ProcessedImage(result, frames[0].width, frames[0].height, perceptual_hash(frames[0]))
-        fail(400, f"Image cannot be compressed below {limit} bytes without excessive quality loss")
+            return output.getvalue()
+
+        result = best_fit(encode, qualities(preferred), limit)
+        if result is None:
+            fail(
+                400,
+                f"Image cannot be compressed below {limit} bytes without excessive quality loss."
+                + (" Shorten the clip or lower its frame rate." if animated and not tray else ""),
+            )
+        if animated and not tray:
+            with Image.open(io.BytesIO(result)) as checked:
+                if getattr(checked, "n_frames", 1) < 2:
+                    fail(400, "Animated edit must retain at least two distinct frames")
+        return ProcessedImage(result, frames[0].width, frames[0].height, perceptual_hash(frames[0]))
     except (OSError, ValueError) as error:
         fail(400, f"Image could not be processed: {error}")
     finally:

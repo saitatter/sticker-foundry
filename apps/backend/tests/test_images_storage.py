@@ -6,7 +6,7 @@ import pytest
 from fastapi import HTTPException
 from foundry.config import get_settings
 from foundry.db import transaction
-from foundry.images import background_cutout, process_image
+from foundry.images import background_cutout, best_fit, process_image, qualities
 from foundry.media import stage_file
 from foundry.schemas import MediaOptions
 from foundry.storage import get_storage
@@ -109,3 +109,16 @@ def test_storage_rejects_symlinks_outside_its_root(client, tmp_path):
     with pytest.raises(ValueError):
         storage.write("escape/file", b"bad")
     assert not (external / "file").exists()
+
+
+@pytest.mark.parametrize(("limit", "expected"), [(95, 90), (70, 70), (45, 40), (25, 25), (24, None)])
+def test_the_best_fitting_quality_is_found_in_few_encodes(limit, expected):
+    calls = []
+
+    def encode(quality):
+        calls.append(quality)
+        return b"x" * quality
+
+    result = best_fit(encode, qualities(None), limit)
+    assert (len(result) if result else None) == expected
+    assert len(calls) <= 4
