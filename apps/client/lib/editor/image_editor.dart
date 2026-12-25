@@ -80,6 +80,8 @@ class _ImageEditorState extends State<ImageEditor>
   EditorTool tool = EditorTool.move;
   final emoji = TextEditingController(), alt = TextEditingController();
   double brush = .05, zoom = 1, baseZoom = 1;
+  double baseLayerSize = .09, baseLayerRotation = 0;
+  Offset baseLayerPosition = const Offset(.5, .5);
   Offset pan = Offset.zero,
       basePan = Offset.zero,
       startFocal = Offset.zero,
@@ -319,7 +321,7 @@ class _ImageEditorState extends State<ImageEditor>
             onChanged: (value) => setDialogState(() => draft = value),
             autofocus: true,
             maxLength: 80,
-            maxLines: widget.textOnly ? 3 : 1,
+            maxLines: 3,
             decoration: const InputDecoration(labelText: 'Text'),
             onFieldSubmitted: (s) {
               if (s.trim().isNotEmpty) Navigator.pop(context, s);
@@ -520,6 +522,18 @@ class _ImageEditorState extends State<ImageEditor>
     }
   }
 
+  Future<void> pickTextBackground() async {
+    if (selectedText < 0 || selectedText >= doc.texts.length) return;
+    final layer = doc.texts[selectedText];
+    final value = await pickColor(
+      'Text background color',
+      layer.backgroundColor ?? Colors.black,
+    );
+    if (value != null && mounted) {
+      change(() => layer.backgroundColor = value);
+    }
+  }
+
   List<EditorTool> get tools => EditorTool.values
       .where(
         (t) =>
@@ -641,6 +655,16 @@ class _ImageEditorState extends State<ImageEditor>
                           loupeCanvasPoint = null;
                           loupeLocalPoint = null;
                         });
+                        if (tool == EditorTool.text &&
+                            selectedText >= 0 &&
+                            selectedText < doc.texts.length) {
+                          checkpoint();
+                          final layer = doc.texts[selectedText];
+                          baseLayerSize = layer.size;
+                          baseLayerRotation = layer.rotation;
+                          baseLayerPosition = layer.position;
+                          startPoint = point(startFocal, size);
+                        }
                         return;
                       }
                       startPoint = point(startFocal, size);
@@ -693,10 +717,36 @@ class _ImageEditorState extends State<ImageEditor>
                         if (selectedText < 0) {
                           selectedText = doc.texts.length - 1;
                         }
+                        final layer = doc.texts[selectedText];
+                        baseLayerSize = layer.size;
+                        baseLayerRotation = layer.rotation;
+                        baseLayerPosition = layer.position;
                       }
                     },
                     onScaleUpdate: (details) {
                       setState(() {
+                        if (details.pointerCount > 1 &&
+                            tool == EditorTool.text &&
+                            selectedText >= 0 &&
+                            selectedText < doc.texts.length) {
+                          final layer = doc.texts[selectedText];
+                          final p = point(details.localFocalPoint, size);
+                          final delta = p - startPoint;
+                          layer.position = Offset(
+                            (baseLayerPosition.dx + delta.dx).clamp(0.0, 1.0),
+                            (baseLayerPosition.dy + delta.dy).clamp(0.0, 1.0),
+                          );
+                          layer.size = (baseLayerSize * details.scale).clamp(
+                            18 / 512,
+                            140 / 512,
+                          );
+                          final degrees =
+                              baseLayerRotation +
+                              details.rotation * 180 / math.pi;
+                          layer.rotation =
+                              (((degrees + 180) % 360 + 360) % 360) - 180;
+                          return;
+                        }
                         if (details.pointerCount > 1 ||
                             tool == EditorTool.move) {
                           zoom = (baseZoom * details.scale).clamp(1, 6);

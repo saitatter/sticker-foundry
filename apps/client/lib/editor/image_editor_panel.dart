@@ -166,7 +166,9 @@ extension _EditorPanel on _ImageEditorState {
         ),
       ],
       if (tool == EditorTool.text) ...[
-        const Text('Drag text directly on the image.'),
+        const Text(
+          'Drag text to move; pinch with two fingers to resize or rotate.',
+        ),
         Wrap(
           children: [
             TextButton.icon(
@@ -204,6 +206,26 @@ extension _EditorPanel on _ImageEditorState {
           selectedText >= 0 &&
           selectedText < doc.texts.length) ...[
         Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            for (final entry in const [
+              (TextFontStyle.bold, 'Bold'),
+              (TextFontStyle.classic, 'Classic'),
+              (TextFontStyle.serif, 'Serif'),
+              (TextFontStyle.mono, 'Mono'),
+              (TextFontStyle.italic, 'Italic'),
+            ])
+              ChoiceChip(
+                label: Text(entry.$2),
+                selected: doc.texts[selectedText].fontStyle == entry.$1,
+                onSelected: (_) =>
+                    change(() => doc.texts[selectedText].fontStyle = entry.$1),
+              ),
+          ],
+        ),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             TextButton.icon(
               onPressed: () => color(false),
@@ -218,6 +240,34 @@ extension _EditorPanel on _ImageEditorState {
               ),
               label: const Text('Outline'),
             ),
+            TextButton.icon(
+              onPressed: pickTextBackground,
+              icon: Icon(
+                Icons.rounded_corner,
+                color: doc.texts[selectedText].backgroundColor,
+              ),
+              label: const Text('Label'),
+            ),
+            if (doc.texts[selectedText].backgroundColor != null)
+              IconButton(
+                tooltip: 'Remove text background',
+                onPressed: () => change(
+                  () => doc.texts[selectedText].backgroundColor = null,
+                ),
+                icon: const Icon(Icons.close, size: 18),
+              ),
+            for (final entry in const [
+              (TextAlign.left, Icons.format_align_left, 'Align left'),
+              (TextAlign.center, Icons.format_align_center, 'Align center'),
+              (TextAlign.right, Icons.format_align_right, 'Align right'),
+            ])
+              IconButton(
+                tooltip: entry.$3,
+                isSelected: doc.texts[selectedText].align == entry.$1,
+                onPressed: () =>
+                    change(() => doc.texts[selectedText].align = entry.$1),
+                icon: Icon(entry.$2, size: 20),
+              ),
           ],
         ),
         slider(

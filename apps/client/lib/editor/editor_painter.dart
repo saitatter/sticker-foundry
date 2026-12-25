@@ -270,33 +270,74 @@ class MediaPainter extends CustomPainter {
             text.position.dx * size.width,
             text.position.dy * size.height,
           );
+      final fontSize = text.size * size.width;
       final stroke = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = text.strokeWidth * size.width / 512
         ..color = text.strokeColor;
-      final style = TextStyle(
-        fontSize: text.size * size.width,
-        fontWeight: FontWeight.w800,
-        height: 1,
-      );
+      final style = switch (text.fontStyle) {
+        TextFontStyle.bold => TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+          height: 1.05,
+        ),
+        TextFontStyle.classic => TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w500,
+          height: 1.05,
+        ),
+        TextFontStyle.serif => TextStyle(
+          fontSize: fontSize,
+          fontFamily: 'serif',
+          fontWeight: FontWeight.w700,
+          height: 1.05,
+        ),
+        TextFontStyle.mono => TextStyle(
+          fontSize: fontSize,
+          fontFamily: 'monospace',
+          fontWeight: FontWeight.w700,
+          height: 1.05,
+        ),
+        TextFontStyle.italic => TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w700,
+          fontStyle: FontStyle.italic,
+          height: 1.05,
+        ),
+      };
       final outline = TextPainter(
         text: TextSpan(
           text: text.text,
           style: style.copyWith(foreground: stroke),
         ),
+        textAlign: text.align,
         textDirection: TextDirection.ltr,
-      )..layout(maxWidth: size.width);
+      )..layout(maxWidth: size.width * .92);
       final fill = TextPainter(
         text: TextSpan(
           text: text.text,
           style: style.copyWith(color: text.color),
         ),
+        textAlign: text.align,
         textDirection: TextDirection.ltr,
-      )..layout(maxWidth: size.width);
+      )..layout(maxWidth: size.width * .92);
       canvas.save();
       canvas.translate(position.dx, position.dy);
       canvas.rotate(text.rotation * math.pi / 180);
       final origin = -Offset(fill.width / 2, fill.height / 2);
+      if (text.backgroundColor != null) {
+        final padX = fontSize * .32, padY = fontSize * .18;
+        final bgRect = Rect.fromLTWH(
+          origin.dx - padX,
+          origin.dy - padY,
+          fill.width + padX * 2,
+          fill.height + padY * 2,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(bgRect, Radius.circular(fontSize * .24)),
+          Paint()..color = text.backgroundColor!,
+        );
+      }
       if (text.strokeWidth > 0) outline.paint(canvas, origin);
       fill.paint(canvas, origin);
       if (selected == i) {

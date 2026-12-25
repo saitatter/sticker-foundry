@@ -10,6 +10,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 - **Crop to shapes and flip:** cut stickers into a circle, rounded square, heart or star, and flip images horizontally or vertically in the Crop tool.
 - **Custom outline colors:** choose any preset or hex color for the sticker outline instead of white only.
 - **Magnifier loupe for precision cuts:** dragging with Freehand cut, Erase or Restore shows a zoomed corner loupe that moves out of the way of your finger.
+- **Rich text stickers:** choose Bold, Classic, Serif, Mono or Italic text styles, add a colored label background, align multi-line text, and pinch with two fingers to resize and rotate text directly on the canvas.
 - **Cut out people automatically:** choose People under Background to get a clean sticker of the person with a white border. It needs the server's AI option and about 2 GB of free memory per photo with the default model. Large camera photos are scaled down first, so a sticker takes a few seconds.
 - **Choose a sticker source:** take a photo or selfie, open the gallery, select files, reuse a sticker from a compatible pack or start with text on a transparent canvas. Recover interrupted Android photo selections within their original account and server.
 - **Bring existing stickers into your library:** preview folder or file imports, skip identical files and split static/animated stickers into packs of up to 30. Use Android's scoped folder picker, stop and retry unfinished imports, and respect server upload limits.

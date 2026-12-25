@@ -314,6 +314,44 @@ void main() {
   );
 
   test(
+    'text layers preserve font styles, alignment and label background',
+    () async {
+      final source = img.Image(width: 64, height: 64, numChannels: 4);
+      final codec = await editorCodec(
+        Uint8List.fromList(img.encodePng(source)),
+      );
+      final frame = (await codec.getNextFrame()).image;
+      final layer = TextLayer(
+        'HI',
+        const Offset(.5, .5),
+        .25,
+        color: const ui.Color(0xffffffff),
+        strokeWidth: 0,
+        backgroundColor: const ui.Color(0xff00aa00),
+        fontStyle: TextFontStyle.serif,
+        align: ui.TextAlign.left,
+      );
+      final copied = layer.copy();
+      expect(copied.fontStyle, TextFontStyle.serif);
+      expect(copied.align, ui.TextAlign.left);
+      expect(copied.backgroundColor, const ui.Color(0xff00aa00));
+
+      final doc = EditDocument()..texts.add(layer);
+      final output = await renderEditorFrame(frame, doc, pixels: 64);
+      final bytes = await output.toByteData(format: ui.ImageByteFormat.png);
+      final pixels = img.decodePng(bytes!.buffer.asUint8List())!;
+      var greenPixels = 0;
+      for (final p in pixels) {
+        if (p.a > 200 && p.g > 140 && p.r < 40 && p.b < 40) greenPixels++;
+      }
+      expect(greenPixels, greaterThan(20));
+      output.dispose();
+      frame.dispose();
+      codec.dispose();
+    },
+  );
+
+  test(
     'animated effects export all selected frames with preserved timing',
     () async {
       final animation = img.Image(width: 12, height: 12, numChannels: 4);

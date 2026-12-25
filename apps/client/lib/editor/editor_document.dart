@@ -13,11 +13,16 @@ class InkStroke {
   InkStroke(this.points, this.width, this.restore);
 }
 
+enum TextFontStyle { bold, classic, serif, mono, italic }
+
 class TextLayer {
   String text;
   Offset position;
   double size, rotation, strokeWidth;
   Color color, strokeColor;
+  Color? backgroundColor;
+  TextFontStyle fontStyle;
+  TextAlign align;
   TextLayer(
     this.text,
     this.position,
@@ -26,6 +31,9 @@ class TextLayer {
     this.strokeWidth = 5,
     this.color = Colors.white,
     this.strokeColor = const Color(0xff111827),
+    this.backgroundColor,
+    this.fontStyle = TextFontStyle.bold,
+    this.align = TextAlign.center,
   });
   TextLayer copy() => TextLayer(
     text,
@@ -35,6 +43,9 @@ class TextLayer {
     strokeWidth: strokeWidth,
     color: color,
     strokeColor: strokeColor,
+    backgroundColor: backgroundColor,
+    fontStyle: fontStyle,
+    align: align,
   );
 }
 
