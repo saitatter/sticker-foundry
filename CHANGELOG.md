@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.1.0 - 2026-12-25
+
 Create stickers from photos, text or existing packs, cut them out by hand or automatically, import image folders and arrange packs with live drag previews. The macOS app is built but not tested. Databases from 2.0.0 are upgraded in place when the server starts, so back up first.
 
 ### Features

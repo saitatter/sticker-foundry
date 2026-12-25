@@ -2,7 +2,7 @@ name: sticker_foundry
 description: "Sticker Foundry for mobile, desktop and web."
 publish_to: 'none'
 
-version: 2.0.0+10302
+version: 2.1.0+10303
 
 environment:
   sdk: ^3.14.4
