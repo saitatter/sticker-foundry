@@ -20,10 +20,11 @@
 - Run `dart run tool/ci_check.dart` before pushing. Add `--integration` for the
   disposable Docker/API and browser acceptance checks.
 - No legacy support, compatibility layers, deprecated aliases, or dead code.
-- The Python server is a new schema baseline. After it ships, change schemas
-  with explicit ordered migrations from the last released schema. Fold
-  unreleased schema changes into the baseline; do not preserve intermediate
-  development schemas. Never reset a real database to make an upgrade work.
+- Version 2.0.0 shipped the Python server schema baseline (version 1). Change
+  schemas with explicit ordered migrations from the last released schema. Fold
+  unreleased schema changes into the pending migration; do not preserve
+  intermediate development schemas. Never reset a real database to make an
+  upgrade work.
 - Never modify live databases or backups. Use isolated test storage. Scripts
   and tools must never delete, reset, or seed the user's real database.
 - Do not rewrite history or replace published tags without an explicit request.
@@ -31,12 +32,16 @@
   reports. Delete superseded documentation.
 - Keep scratch files, logs, and captures out of Git.
 - Browser tests live in `apps/client/e2e` and use pytest/Playwright. Android
-  recordings use `tool/phone_qa.py`. Commit reusable selectors and environment
-  references; keep credentials, screenshots, videos and reports in ignored
-  `test-results/`. Confirm sample phone selectors on the actual device before
-  treating a scenario as verified.
-- Flutter owns the active UI. Python owns the API, persistence, and workers.
-  Kotlin is limited to the Android WhatsApp provider and platform bridge.
+  recordings use `tool/phone_qa.py` and isolated physical-device acceptance uses
+  `tool/phone_smoke.py` (with optional `-PqaInstall=true` /
+  `PHONE_QA_VARIANT=qa` to keep a separate QA build). Commit reusable selectors
+  and environment references; keep credentials, screenshots, videos and reports
+  in ignored `test-results/`. Confirm new phone selectors on an actual device
+  before treating a scenario as verified.
+- Flutter owns the active UI and imports `package:material_ui/material_ui.dart`
+  instead of the deprecated bundled `package:flutter/material.dart`. Python owns
+  the API, persistence, and workers. Kotlin is limited to the Android WhatsApp
+  provider and platform bridge.
 - Preserve the original logo at `assets/brand/sticker-foundry-icon.png`; derive
   platform icons with the brand tool. Do not replace its artwork.
 - The server is the source of truth. Scope downloads to their server/account;
