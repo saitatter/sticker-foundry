@@ -29,7 +29,9 @@ jobs:
       - run: uv run --project apps/backend playwright install --with-deps
       - run: dart run tool/ci_check.dart --integration
       - name: Audit dependencies
-        run: uv run --project apps/backend pip-audit --skip-editable
+        # CVE-2026-137940 (Pillow ImageMath divide/modulo, unused here) has no fixed
+        # release yet. Remove the exception when a patched Pillow is available.
+        run: uv run --project apps/backend pip-audit --skip-editable --ignore-vuln CVE-2026-137940
       - name: Collect acceptance traces
         if: failure()
         uses: actions/upload-artifact@v7
