@@ -199,16 +199,9 @@ class FoundryStore extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    final refreshToken = api.refreshToken;
     await clearPhotoRecovery();
     await clearSharedItems();
-    try {
-      await api.request(
-        'auth/logout',
-        method: 'POST',
-        auth: false,
-        data: kIsWeb ? {} : {'refreshToken': api.refreshToken},
-      );
-    } catch (_) {}
     api.accessToken = null;
     api.refreshToken = null;
     user = null;
@@ -221,6 +214,16 @@ class FoundryStore extends ChangeNotifier {
     if (!kIsWeb) await secure.delete(key: 'session');
     await clearCache();
     notifyListeners();
+    // This device is signed out even when the server cannot be told.
+    try {
+      await api.request(
+        'auth/logout',
+        method: 'POST',
+        auth: false,
+        data: kIsWeb ? {} : {'refreshToken': refreshToken},
+        timeout: const Duration(seconds: 5),
+      );
+    } catch (_) {}
   }
 
   Future<void> clearPhotoRecovery() async {
