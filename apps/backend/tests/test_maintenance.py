@@ -1,6 +1,7 @@
 import os
 from datetime import timedelta
 
+import pytest
 from foundry.config import get_settings
 from foundry.db import transaction
 from foundry.maintenance import purge_expired, purge_exports
@@ -33,10 +34,11 @@ def test_old_finished_jobs_their_files_and_expired_sessions_are_removed(client, 
     assert not get_storage().exists("packs/jobs/old/input")
 
 
-def test_only_old_export_archives_are_removed(client):
+@pytest.mark.parametrize("suffix", ["zip", "wastickers", "tmp"])
+def test_only_old_export_archives_are_removed(client, suffix):
     directory = get_settings().export_directory
     directory.mkdir(parents=True, exist_ok=True)
-    old, fresh = directory / "old.zip", directory / "fresh.zip"
+    old, fresh = directory / f"old.{suffix}", directory / f"fresh.{suffix}"
     old.write_bytes(b"")
     fresh.write_bytes(b"")
     stamp = old.stat().st_mtime - 8 * 86400
