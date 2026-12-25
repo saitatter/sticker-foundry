@@ -3,8 +3,10 @@ import io
 import json
 import os
 import zipfile
+from typing import Literal
 from uuid import uuid4
 
+from fastapi.responses import FileResponse
 from PIL import Image
 
 from .access import stickers
@@ -100,62 +102,64 @@ def manifest(db, pack):
     }
 
 
-def build_zip(db, pack):
-    document = contents(db, pack)
-    rows = export_stickers(db, pack)
-    checksum = content_hash(pack, rows)
-    directory = get_settings().export_directory.resolve()
-    directory.mkdir(parents=True, exist_ok=True)
-    target = directory / f"{pack.id}-{checksum}.zip"
-    if not target.is_relative_to(directory):
-        raise ValueError("Unsafe export path")
-    if target.is_file():
-        return target, checksum
-    temporary = target.with_suffix(f".{uuid4()}.tmp")
-    storage = get_storage()
-    try:
-        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-            archive.writestr("contents.json", json.dumps(document, ensure_ascii=False, indent=2))
-            if not pack.cover_key:
-                fail(400, "Set a tray icon before exporting")
-            archive.writestr("tray_icon.webp", storage.read(pack.cover_key))
-            for row in rows:
-                if "/" in row.file_name or "\\" in row.file_name or row.file_name in {".", ".."}:
-                    raise ValueError("Unsafe sticker filename")
-                archive.writestr(row.file_name, storage.read(row.storage_key))
-        os.replace(temporary, target)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return target, checksum
+def zip_entries(db, pack, rows, cover):
+    yield "contents.json", json.dumps(contents(db, pack), ensure_ascii=False, indent=2)
+    yield "tray_icon.webp", cover
+    for row in rows:
+        if "/" in row.file_name or "\\" in row.file_name or row.file_name in {".", ".."}:
+            raise ValueError("Unsafe sticker filename")
+        yield row.file_name, get_storage().read(row.storage_key)
 
 
-def build_wastickers(db, pack):
+def wastickers_entries(db, pack, rows, cover):
+    yield "title.txt", pack.name
+    yield "author.txt", pack.publisher
+    with Image.open(io.BytesIO(cover)) as image:
+        tray = io.BytesIO()
+        image.convert("RGBA").save(tray, format="PNG")
+    yield "tray.png", tray.getvalue()
+    for index, row in enumerate(rows, start=1):
+        yield f"{index:02d}.webp", get_storage().read(row.storage_key)
+
+
+ExportFormat = Literal["zip", "wastickers"]
+FORMATS = {
+    "zip": (zip_entries, "application/zip"),
+    "wastickers": (wastickers_entries, "application/octet-stream"),
+}
+
+
+def build_archive(db, pack, kind: ExportFormat = "zip"):
+    """The path and checksum of the pack's archive, built once for each version of its content."""
     contents(db, pack)
     rows = export_stickers(db, pack)
     checksum = content_hash(pack, rows)
     directory = get_settings().export_directory.resolve()
     directory.mkdir(parents=True, exist_ok=True)
-    target = directory / f"{pack.id}-{checksum}.wastickers"
+    target = directory / f"{pack.id}-{checksum}.{kind}"
     if not target.is_relative_to(directory):
         raise ValueError("Unsafe export path")
     if target.is_file():
         return target, checksum
+    if not pack.cover_key:
+        fail(400, "Set a tray icon before exporting")
     temporary = target.with_suffix(f".{uuid4()}.tmp")
-    storage = get_storage()
     try:
-        if not pack.cover_key:
-            fail(400, "Set a tray icon before exporting")
-        with Image.open(io.BytesIO(storage.read(pack.cover_key))) as cover:
-            tray_buf = io.BytesIO()
-            cover.convert("RGBA").save(tray_buf, format="PNG")
-            tray_png = tray_buf.getvalue()
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-            archive.writestr("title.txt", pack.name.encode("utf-8"))
-            archive.writestr("author.txt", pack.publisher.encode("utf-8"))
-            archive.writestr("tray.png", tray_png)
-            for index, row in enumerate(rows, start=1):
-                archive.writestr(f"{index:02d}.webp", storage.read(row.storage_key))
+            entries, _ = FORMATS[kind]
+            for name, content in entries(db, pack, rows, get_storage().read(pack.cover_key)):
+                archive.writestr(name, content)
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
     return target, checksum
+
+
+def export_response(db, pack, kind: ExportFormat):
+    path, checksum = build_archive(db, pack, kind)
+    return FileResponse(
+        path,
+        media_type=FORMATS[kind][1],
+        filename=f"sticker-pack-{pack.id}.{kind}",
+        headers={"ETag": f'"{checksum}"'},
+    )

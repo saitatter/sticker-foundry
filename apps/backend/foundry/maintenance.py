@@ -6,6 +6,7 @@ from sqlalchemy import delete, or_, select
 
 from .config import get_settings
 from .db import after_commit
+from .exports import FORMATS
 from .models import MediaJob, PasswordResetToken, UserSession, now
 from .storage import get_storage
 
@@ -45,7 +46,7 @@ def purge_exports():
     directory = get_settings().export_directory
     oldest = (now() - EXPORT_RETENTION).replace(tzinfo=UTC).timestamp()
     # Interrupted builds leave .tmp files behind.
-    for path in (path for pattern in ("*.zip", "*.wastickers", "*.tmp") for path in directory.glob(pattern)):
+    for path in (path for suffix in (*FORMATS, "tmp") for path in directory.glob(f"*.{suffix}")):
         try:
             if path.stat().st_mtime < oldest:
                 path.unlink()

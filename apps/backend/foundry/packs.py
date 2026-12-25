@@ -1,9 +1,8 @@
 import json
-from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,7 +21,7 @@ from .auth import current_user
 from .common import audit, data, fail, snake
 from .config import get_settings
 from .db import after_commit, db_dependency
-from .exports import build_wastickers, build_zip, contents, manifest
+from .exports import FORMATS, ExportFormat, contents, export_response, manifest
 from .media import apply_upload, stage_file
 from .models import Pack, Sticker, User
 from .schemas import CreatePack, MediaOptions, StickerIds, Transfer, UpdatePack, UpdateSticker
@@ -95,8 +94,8 @@ def update_pack(
 def delete_pack_files(pack_id):
     get_storage().delete_pack(pack_id)
     root = get_settings().export_directory.resolve()
-    for pattern in (f"{pack_id}-*.zip", f"{pack_id}-*.wastickers"):
-        for path in root.glob(pattern):
+    for kind in FORMATS:
+        for path in root.glob(f"{pack_id}-*.{kind}"):
             if path.resolve().is_relative_to(root):
                 path.unlink(missing_ok=True)
 
@@ -501,26 +500,12 @@ def pack_manifest(
 @router.get("/{pack_id}/export")
 def export_pack(
     pack_id: str,
-    format: Literal["zip", "wastickers"] = Query("zip"),
+    format: ExportFormat = Query("zip"),
     user: User = Depends(current_user),
     db: Session = db_dependency,
 ):
     pack = Access(db, user.id).get(pack_id)
-    if format == "wastickers":
-        path, checksum = build_wastickers(db, pack)
-        return FileResponse(
-            path,
-            media_type="application/octet-stream",
-            filename=f"sticker-pack-{pack_id}.wastickers",
-            headers={"ETag": f'"{checksum}"'},
-        )
-    path, checksum = build_zip(db, pack)
-    return FileResponse(
-        path,
-        media_type="application/zip",
-        filename=f"sticker-pack-{pack_id}.zip",
-        headers={"ETag": f'"{checksum}"'},
-    )
+    return export_response(db, pack, format)
 
 
 @router.post("/{pack_id}/export/jobs", status_code=202)

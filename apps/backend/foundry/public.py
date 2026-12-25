@@ -3,14 +3,14 @@
 from typing import Literal
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .access import pack_counts, public_pack, public_summary
 from .common import fail
 from .db import db_dependency
-from .exports import build_wastickers, build_zip, export_stickers
+from .exports import ExportFormat, export_response, export_stickers
 from .models import Pack, Sticker
 from .packs import cover_response, find_sticker
 from .storage import get_storage
@@ -87,24 +87,10 @@ def public_sticker(pack_id: str, sticker_id: str, db: Session = db_dependency):
 @router.get("/{pack_id}/export")
 def public_export(
     pack_id: str,
-    format: Literal["zip", "wastickers"] = Query("zip"),
+    format: ExportFormat = Query("zip"),
     db: Session = db_dependency,
 ):
     pack = public_pack(db, pack_id)
     if not 3 <= len(export_stickers(db, pack)) <= 30:
         fail(404, "Public pack is not exportable yet")
-    if format == "wastickers":
-        path, checksum = build_wastickers(db, pack)
-        return FileResponse(
-            path,
-            media_type="application/octet-stream",
-            filename=f"sticker-pack-{pack_id}.wastickers",
-            headers={"ETag": f'"{checksum}"'},
-        )
-    path, checksum = build_zip(db, pack)
-    return FileResponse(
-        path,
-        media_type="application/zip",
-        filename=f"sticker-pack-{pack_id}.zip",
-        headers={"ETag": f'"{checksum}"'},
-    )
+    return export_response(db, pack, format)
