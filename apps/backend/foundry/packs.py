@@ -16,6 +16,7 @@ from .access import (
     public_pack,
     public_summary,
     quota,
+    sticker_data,
     stickers,
     team_edit,
 )
@@ -73,6 +74,8 @@ def update_pack(
     access = Access(db, user.id)
     row = access.get(pack_id, permission="manage", lock=True)
     before = data(row, exclude=("coverKey",))
+    if payload.isAnimated not in (None, row.is_animated) and stickers(db, pack_id):
+        fail(400, "Remove all stickers before changing between static and animated")
     for key, value in payload.model_dump(exclude_unset=True).items():
         if value is not None or key == "description":
             setattr(row, snake(key), value)
@@ -129,7 +132,7 @@ def copy_sticker(db, source, target, position):
         size_bytes=source.size_bytes,
         sha256=source.sha256,
         perceptual_hash=source.perceptual_hash,
-        review_status=source.review_status,
+        review_status="PENDING" if target.requires_approval else source.review_status,
     )
     db.add(row)
     return row
@@ -139,9 +142,7 @@ def copy_sticker(db, source, target, position):
 def clone_pack(pack_id: str, user: User = Depends(current_user), db: Session = db_dependency):
     access = Access(db, user.id)
     source = access.get(pack_id)
-    rows = stickers(db, pack_id)
-    if access.role(source) is None and source.requires_approval:
-        rows = [row for row in rows if row.review_status == "APPROVED"]
+    rows = [row for row in stickers(db, pack_id) if access.can_see(source, row)]
     quota(db, user.id, sum(row.size_bytes for row in rows))
     target = Pack(
         owner_id=user.id,
@@ -337,7 +338,7 @@ def update_sticker(
         row.id,
         {"packId": pack_id, "before": before, "after": data(row)},
     )
-    return data(row)
+    return sticker_data(row)
 
 
 @router.delete("/{pack_id}/stickers/{sticker_id}")
@@ -451,9 +452,13 @@ def cover(pack_id: str, request: Request, user: User = Depends(current_user), db
 def sticker_file(
     pack_id: str, sticker_id: str, user: User = Depends(current_user), db: Session = db_dependency
 ):
-    Access(db, user.id).get(pack_id)
+    access = Access(db, user.id)
+    pack = access.get(pack_id)
+    sticker = find_sticker(db, pack_id, sticker_id)
+    if not access.can_see(pack, sticker):
+        fail(404, "Sticker not found")
     return Response(
-        get_storage().read(find_sticker(db, pack_id, sticker_id).storage_key),
+        get_storage().read(sticker.storage_key),
         media_type="image/webp",
         headers={"Cache-Control": "private, max-age=300"},
     )

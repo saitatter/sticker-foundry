@@ -181,6 +181,24 @@ def audit_data(db, row):
     return {**data(row), "actor": actor(db, row.actor_id)}
 
 
+def redact(value):
+    """Invite codes grant access and storage keys are internal: never repeat them."""
+    if isinstance(value, dict):
+        return {key: redact(item) for key, item in value.items() if key not in {"code", "storageKey"}}
+    if isinstance(value, list):
+        return [redact(item) for item in value]
+    return value
+
+
+def pack_activity(db, row):
+    """An audit entry as pack members see it, without the actor's network details."""
+    entry = audit_data(db, row)
+    for key in ("ipAddress", "userAgent", "requestId"):
+        entry.pop(key)
+    entry["metadata"] = redact(entry["metadata"])
+    return entry
+
+
 @router.get("/{pack_id}/activity")
 def activity(
     pack_id: str,
@@ -188,11 +206,11 @@ def activity(
     user: User = Depends(current_user),
     db: Session = db_dependency,
 ):
-    Access(db, user.id).get(pack_id)
+    Access(db, user.id).get(pack_id, permission="member")
     query = select(AuditLog).where(activity_scope(pack_id)).order_by(AuditLog.created_at.desc())
     if limit:
         query = query.limit(limit)
-    return [audit_data(db, row) for row in db.scalars(query)]
+    return [pack_activity(db, row) for row in db.scalars(query)]
 
 
 @router.delete("/{pack_id}/activity/{activity_id}")
@@ -215,7 +233,7 @@ def clear_activity(pack_id: str, user: User = Depends(current_user), db: Session
 
 @router.get("/{pack_id}/stickers/{sticker_id}/comments")
 def comments(pack_id: str, sticker_id: str, user: User = Depends(current_user), db: Session = db_dependency):
-    Access(db, user.id).get(pack_id)
+    Access(db, user.id).get(pack_id, permission="member")
     find_sticker(db, pack_id, sticker_id)
     rows = db.scalars(
         select(StickerComment)
@@ -233,7 +251,7 @@ def add_comment(
     user: User = Depends(current_user),
     db: Session = db_dependency,
 ):
-    Access(db, user.id).get(pack_id)
+    Access(db, user.id).get(pack_id, permission="member")
     find_sticker(db, pack_id, sticker_id)
     body = payload.body.strip()
     if not body:
@@ -261,7 +279,7 @@ def delete_comment(
     db: Session = db_dependency,
 ):
     access = Access(db, user.id)
-    pack = access.get(pack_id)
+    pack = access.get(pack_id, permission="member")
     find_sticker(db, pack_id, sticker_id)
     row = db.scalar(
         select(StickerComment).where(StickerComment.id == comment_id, StickerComment.sticker_id == sticker_id)

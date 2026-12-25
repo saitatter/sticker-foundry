@@ -62,6 +62,8 @@ class _PackScreenState extends State<PackScreen> {
 
   bool get edit => !widget.public && pack?['canEdit'] == true && !s.offline;
   bool get manage => !widget.public && pack?['canManage'] == true && !s.offline;
+  // Visitors of a public pack have no comments or activity.
+  bool get member => !widget.public && pack?['isMember'] != false;
   @override
   void initState() {
     super.initState();
@@ -425,7 +427,7 @@ class _PackScreenState extends State<PackScreen> {
       editImage(sticker);
       return;
     }
-    if (!widget.public) {
+    if (member) {
       comments(sticker);
       return;
     }
@@ -818,16 +820,17 @@ class _PackScreenState extends State<PackScreen> {
                         ? 'People'
                         : null,
                   ),
-                  ButtonSegment(
-                    value: 2,
-                    icon: Icon(Icons.history),
-                    label: MediaQuery.sizeOf(context).width >= 600
-                        ? const Text('Activity')
-                        : null,
-                    tooltip: MediaQuery.sizeOf(context).width < 600
-                        ? 'Activity'
-                        : null,
-                  ),
+                  if (member || tab == 2)
+                    ButtonSegment(
+                      value: 2,
+                      icon: Icon(Icons.history),
+                      label: MediaQuery.sizeOf(context).width >= 600
+                          ? const Text('Activity')
+                          : null,
+                      tooltip: MediaQuery.sizeOf(context).width < 600
+                          ? 'Activity'
+                          : null,
+                    ),
                   ButtonSegment(
                     value: 4,
                     icon: const Icon(Icons.dashboard_outlined),
@@ -922,7 +925,7 @@ class _PackScreenState extends State<PackScreen> {
                     stickers: stickers,
                     selected: Set.unmodifiable(selected),
                     editable: edit && !s.busy,
-                    public: widget.public,
+                    public: !member,
                     showSlots: edit,
                     add: edit && !s.busy ? upload : null,
                     changeTray: edit && !s.busy
@@ -1121,7 +1124,7 @@ class _PackScreenState extends State<PackScreen> {
         );
   Widget overview() {
     final rows = objects(pack!['stickers']);
-    if (!widget.public && !s.offline) {
+    if (member && !s.offline) {
       latestActivity ??= s.api.request('$base/activity?limit=1');
     }
     return ListView(

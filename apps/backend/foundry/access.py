@@ -33,6 +33,7 @@ class Access:
         role = self.role(pack)
         allowed = {
             "view": bool(pack.is_public or role),
+            "member": bool(role),
             "edit": role in {"OWNER", "EDITOR"},
             "manage": role == "OWNER",
         }[permission]
@@ -41,11 +42,16 @@ class Access:
                 403,
                 {
                     "view": "You do not have access to this pack",
+                    "member": "Only pack members can see this",
                     "edit": "Only editors can edit stickers",
                     "manage": "Only the owner can manage this pack",
                 }[permission],
             )
         return pack
+
+    def can_see(self, pack, sticker) -> bool:
+        """Visitors of a public pack only see what an approval workflow has released."""
+        return bool(self.role(pack) or not pack.requires_approval or sticker.review_status == "APPROVED")
 
     def visible(self):
         return select(Pack).where(
@@ -65,7 +71,7 @@ class Access:
     def summary(self, pack, *, detail=False, counts=None):
         rows = None
         if detail or counts is None:
-            rows = stickers(self.db, pack.id)
+            rows = [row for row in stickers(self.db, pack.id) if self.can_see(pack, row)]
             total = len(rows)
             approved = sum(row.review_status == "APPROVED" for row in rows)
         else:
@@ -80,6 +86,7 @@ class Access:
             "exportStickerCount": eligible,
             "canExport": 3 <= eligible <= 30,
             "role": role,
+            "isMember": self.role(pack) is not None,
             "canEdit": role in {"OWNER", "EDITOR"},
             "canManage": role == "OWNER",
             "members": [{"userId": self.user_id, "role": self.pack_roles[pack.id]}]
@@ -95,8 +102,12 @@ class Access:
             else None,
         }
         if detail:
-            result["stickers"] = [data(row) for row in rows]
+            result["stickers"] = [sticker_data(row) for row in rows]
         return result
+
+
+def sticker_data(row):
+    return data(row, exclude=("storageKey",))
 
 
 def stickers(db, pack_id: str):
@@ -115,16 +126,7 @@ def public_pack(db, pack_id: str) -> Pack:
 
 
 def public_summary(db, pack, *, detail=False, counts=None):
-    result = Access(db, "").summary(pack, detail=detail, counts=counts)
-    if detail:
-        result["stickers"] = [
-            row
-            for row in result["stickers"]
-            if not pack.requires_approval or row["reviewStatus"] == "APPROVED"
-        ]
-        for row in result["stickers"]:
-            row.pop("storageKey", None)
-    return result
+    return Access(db, "").summary(pack, detail=detail, counts=counts)
 
 
 def pack_counts(db, ids):

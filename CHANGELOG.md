@@ -14,6 +14,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 
 ### Fixes
 
+- **Keep private pack details private:** activity no longer shows invite codes, IP addresses or devices, and only members see activity, comments and unapproved stickers. Replacing or copying a sticker into a reviewed pack asks for approval again, and a pack with stickers cannot switch between static and animated.
 - **Patched dependencies:** update filelock and opentelemetry-api to releases without known vulnerabilities.
 - **AI background removal works again:** servers with the AI option no longer fall back to the simple light-background cleanup on every image.
 

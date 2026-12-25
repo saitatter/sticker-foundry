@@ -2,7 +2,7 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
-from .access import Access, bump, check_version, duplicate, quota, stickers
+from .access import Access, bump, check_version, duplicate, quota, sticker_data, stickers
 from .common import audit, data, fail
 from .db import after_commit, after_rollback
 from .images import background_cutout, open_image, process_image
@@ -83,6 +83,8 @@ def apply_upload(
     sticker.width, sticker.height = result.width, result.height
     sticker.size_bytes, sticker.sha256 = result.size, result.sha256
     sticker.perceptual_hash = result.perceptual_hash
+    if previous:
+        sticker.review_status = "PENDING"  # an approval covers the image that was reviewed
     if options.emojis is not None:
         sticker.emojis = [value for value in options.emojis if value][:3]
     if options.accessibilityText is not None:
@@ -102,4 +104,4 @@ def apply_upload(
         sticker.id,
         {"packId": pack_id, "before": before, "after": data(sticker)},
     )
-    return data(sticker)
+    return sticker_data(sticker)
