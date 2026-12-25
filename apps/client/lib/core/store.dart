@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
@@ -13,6 +15,7 @@ import '../media/photo_selection.dart';
 class FoundryStore extends ChangeNotifier {
   void changed() => notifyListeners();
   final AssetCache cache;
+  final Duration jobPollInterval;
   final secure = const FlutterSecureStorage(
     mOptions: MacOsOptions(usesDataProtectionKeychain: false),
   );
@@ -29,7 +32,10 @@ class FoundryStore extends ChangeNotifier {
   bool initialized = false, busy = false, offline = false, dark = false;
   String? error, notice;
   String instanceName = 'Sticker Foundry';
-  FoundryStore({AssetCache? cache}) : cache = cache ?? createCache();
+  FoundryStore({
+    AssetCache? cache,
+    this.jobPollInterval = const Duration(seconds: 1),
+  }) : cache = cache ?? createCache();
   bool get admin => user?['isAdmin'] == true;
   String get scope => '${api.baseUrl}|${user?['id']}';
   Iterable<Json> get library => offline ? cached.values : packs;
@@ -470,7 +476,6 @@ class FoundryStore extends ChangeNotifier {
   }
 
   Future<Json> track(Json job, String packId) async {
-    final owner = scope;
     var current = {...job, 'packId': packId};
     void update() {
       jobs = [...jobs.where((j) => j['id'] != current['id']), current];
@@ -478,23 +483,61 @@ class FoundryStore extends ChangeNotifier {
     }
 
     update();
-    while ([
-      'QUEUED',
-      'PROCESSING',
-      'RUNNING',
-      'PENDING',
-    ].contains(current['status'])) {
-      await Future<void>.delayed(const Duration(milliseconds: 1000));
+    return finishJob(
+      job,
+      onChange: (value) {
+        current = {...value, 'packId': packId};
+        update();
+      },
+    );
+  }
+
+  /// Waits until the server finishes [job]. Short connection problems do not
+  /// stop the job, so they do not end the wait either.
+  Future<Json> finishJob(Json job, {void Function(Json)? onChange}) async {
+    final owner = scope;
+    var current = job, failures = 0;
+    while (['QUEUED', 'PROCESSING'].contains(current['status'])) {
+      await Future<void>.delayed(jobPollInterval);
       if (scope != owner || user == null) throw StateError('Session changed');
-      final response = await api.request('jobs/${job['id']}');
+      try {
+        current = object(await api.request('jobs/${job['id']}'));
+        failures = 0;
+      } catch (e) {
+        final temporary = e is ApiError
+            ? e.status == 429 || e.status >= 500
+            : e is http.ClientException || e is TimeoutException;
+        if (!temporary || ++failures >= 5) rethrow;
+        continue;
+      }
       if (scope != owner || user == null) throw StateError('Session changed');
-      current = {...object(response), 'packId': packId};
-      update();
+      onChange?.call(current);
     }
     if (current['status'] != 'COMPLETED') {
       throw StateError(current['error'] ?? 'Job ${current['status']}');
     }
     return current;
+  }
+
+  /// Removes the background on the server without saving a sticker.
+  Future<Uint8List> cutout(
+    Uint8List bytes,
+    String filename,
+    Json options,
+  ) async {
+    final job = await finishJob(
+      object(
+        await api.request(
+          'imports/cutout/jobs',
+          method: 'POST',
+          file: bytes,
+          fileName: filename,
+          fields: options,
+        ),
+      ),
+    );
+    return await api.request('imports/cutout/jobs/${job['id']}/file', raw: true)
+        as Uint8List;
   }
 
   Future<void> upload(

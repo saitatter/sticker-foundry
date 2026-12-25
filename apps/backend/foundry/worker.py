@@ -17,6 +17,7 @@ from sqlalchemy import select, update
 
 from .config import get_settings
 from .db import after_commit, transaction
+from .jobs import queue_name
 from .maintenance import purge_expired, purge_exports
 from .models import MediaJob, now
 
@@ -111,6 +112,18 @@ def process_job(self, job_id):
                 options = MediaOptions.model_validate(payload["options"])
                 result = apply_upload(db, user_id, pack_id, raw, options, replace_id=payload.get("replaceId"))
                 after_commit(db, lambda: storage.delete(payload["inputKey"]))
+            elif kind == "cutout":
+                from .images import background_cutout
+                from .media import stage_file
+                from .schemas import MediaOptions
+                from .storage import get_storage
+
+                storage = get_storage()
+                options = MediaOptions.model_validate(payload["options"])
+                stage_file(
+                    db, payload["outputKey"], background_cutout(storage.read(payload["inputKey"]), options)
+                )
+                after_commit(db, lambda: storage.delete(payload["inputKey"]))
             elif kind == "export":
                 from .access import Access
                 from .exports import build_zip
@@ -156,7 +169,8 @@ def process_job(self, job_id):
         log.warning("%s job %s failed: %s", kind, job_id, type(error).__name__)
         if not failed:
             raise self.retry(
-                countdown=get_settings().queue_backoff_ms / 1000 * 2 ** (attempts - 1), queue=kind
+                countdown=get_settings().queue_backoff_ms / 1000 * 2 ** (attempts - 1),
+                queue=queue_name(kind),
             ) from error
 
 
@@ -199,7 +213,7 @@ def recover_jobs():
             pending.append((job.id, job.type))
         db.commit()
     for job_id, kind in pending:
-        process_job.apply_async(args=[job_id], queue=kind)
+        process_job.apply_async(args=[job_id], queue=queue_name(kind))
 
 
 @signals.worker_ready.connect

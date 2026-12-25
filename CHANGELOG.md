@@ -12,7 +12,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 - **Magnifier loupe for precision cuts:** dragging with Freehand cut, Erase or Restore shows a zoomed corner loupe that moves out of the way of your finger.
 - **Rich text stickers:** choose Bold, Classic, Serif, Mono or Italic text styles, add a colored label background, align multi-line text, and pinch with two fingers to resize and rotate text directly on the canvas.
 - **Draw and decorate stickers:** sketch freehand strokes in any color with the new Draw tool and place resizable, rotatable emoji decorations on top of your sticker.
-- **Preview AI cutouts before saving:** run server-side Clean, AI or People background removal directly inside the editor so you can refine edges with Erase and Restore or add text before saving.
+- **Preview AI cutouts before saving:** run server-side Clean, AI or People background removal directly inside the editor so you can refine edges with Erase and Restore or add text before saving. Previews wait their turn on the media worker, and their files are deleted after an hour.
 - **Create animated stickers from videos:** pick an MP4, MOV or WebM clip or record a short video in animated packs to convert it on the server with ffmpeg and trim or edit it in the sticker editor.
 - **Share individual stickers:** share or save any single sticker as a WebP image directly from its tile menu or public preview dialog.
 - **Export and import `.wastickers` packs:** export or share any ready pack in Sticker Maker's `.wastickers` format and import `.wastickers` archives into your library with path, size and media validation. Damaged or encrypted archives are rejected with a clear message.
@@ -27,6 +27,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 - **Smooth on high refresh rate screens:** the Android app now runs at your screen's refresh rate, such as 90, 120 or 144 Hz, instead of staying at 60 Hz on some phones.
 - **Faster on large libraries:** activity loads one page at a time and offline refresh reads all stickers at once. Existing 2.0.0 databases are upgraded in place when the server starts.
 - **Replace images without timeouts:** replacing a sticker image now runs in the background queue with progress, like a new upload, and two browser tabs no longer sign each other out.
+- **Uploads survive a brief connection loss:** a short network problem while an image is processed no longer reports the upload as failed.
 - **Keep editing during uploads:** renaming, sorting or adding stickers no longer waits until another image in the same pack is processed.
 - **See upload problems right away:** a duplicate or invalid image fails at once instead of being processed three times.
 - **Keep less sensitive data around:** password reset links are removed from the job queue once sent, old jobs, sessions, export archives and interrupted exports are cleaned up automatically, and production requires its own database password.
