@@ -10,7 +10,14 @@ class MediaPainter extends CustomPainter {
   final EditDocument doc;
   final bool cropOverlay;
   final int? selected;
-  MediaPainter(this.source, this.doc, this.cropOverlay, this.selected);
+  final List<Offset> lassoDraft;
+  MediaPainter(
+    this.source,
+    this.doc,
+    this.cropOverlay,
+    this.selected, [
+    this.lassoDraft = const [],
+  ]);
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
@@ -78,6 +85,18 @@ class MediaPainter extends CustomPainter {
     void subject() {
       canvas.saveLayer(rect, Paint());
       original();
+      if (doc.lasso.isNotEmpty) {
+        final keep = Path();
+        for (final loop in doc.lasso) {
+          keep.addPolygon([
+            for (final p in loop) Offset(p.dx * size.width, p.dy * size.height),
+          ], true);
+        }
+        canvas.drawPath(
+          Path.combine(PathOperation.difference, Path()..addRect(rect), keep),
+          Paint()..blendMode = BlendMode.clear,
+        );
+      }
       for (final stroke in doc.strokes) {
         if (stroke.points.isEmpty) continue;
         final path = Path()
@@ -203,6 +222,29 @@ class MediaPainter extends CustomPainter {
       }
       canvas.restore();
     }
+    if (lassoDraft.length > 1) {
+      final outline = Path()
+        ..addPolygon([
+          for (final p in lassoDraft)
+            Offset(p.dx * size.width, p.dy * size.height),
+        ], true);
+      canvas.drawPath(
+        outline,
+        Paint()
+          ..color = Colors.black54
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.drawPath(
+        outline,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
     if (cropOverlay) {
       final crop = Rect.fromLTRB(
         doc.crop.left * size.width,
@@ -248,6 +290,7 @@ class ViewportPainter extends CustomPainter {
   final Offset pan;
   final double zoom;
   final int selected;
+  final List<Offset> lassoDraft;
   ViewportPainter(
     this.source,
     this.doc,
@@ -255,8 +298,9 @@ class ViewportPainter extends CustomPainter {
     this.pan,
     this.zoom,
     this.selected,
-    this.text,
-  );
+    this.text, [
+    this.lassoDraft = const [],
+  ]);
   @override
   void paint(Canvas canvas, Size size) {
     if (source == null) return;
@@ -285,6 +329,7 @@ class ViewportPainter extends CustomPainter {
       doc,
       crop,
       text ? selected : null,
+      lassoDraft,
     ).paint(canvas, Size.square(side));
     canvas.restore();
   }
