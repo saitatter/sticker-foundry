@@ -12,7 +12,25 @@ import '../media/photo_selection.dart';
 import 'common.dart';
 import 'sticker_image.dart';
 
-enum StickerSource { camera, gallery, file, library, text, selfie }
+enum StickerSource {
+  camera,
+  gallery,
+  file,
+  library,
+  text,
+  selfie,
+  video,
+  recordVideo,
+}
+
+bool isVideoFileName(String name) {
+  final lower = name.toLowerCase();
+  return lower.endsWith('.mp4') ||
+      lower.endsWith('.mov') ||
+      lower.endsWith('.webm') ||
+      lower.endsWith('.m4v') ||
+      lower.endsWith('.mkv');
+}
 
 class StickerInput {
   final String name;
@@ -20,32 +38,40 @@ class StickerInput {
   final Future<int?> Function() length;
   final EditorRecipe? recipe;
   final bool textOnly;
+  final bool isVideo;
   StickerInput(
     this.name,
     this.read,
     this.length, {
     this.recipe,
     this.textOnly = false,
-  });
+    bool? isVideo,
+  }) : isVideo = isVideo ?? isVideoFileName(name);
   Future<Uint8List> bytes() async {
+    final limit = (isVideo ? 20 : 10) * 1024 * 1024;
+    final label = isVideo
+        ? 'a video smaller than 20 MB'
+        : 'an image smaller than 10 MB';
     try {
-      if ((await length() ?? 0) > 10 * 1024 * 1024) {
-        throw StateError('Choose an image smaller than 10 MB.');
+      if ((await length() ?? 0) > limit) {
+        throw StateError('Choose $label.');
       }
       final bytes = await read();
-      if (bytes.length > 10 * 1024 * 1024) {
-        throw StateError('Choose an image smaller than 10 MB.');
+      if (bytes.length > limit) {
+        throw StateError('Choose $label.');
       }
       return bytes;
     } on StateError {
       rethrow;
     } catch (_) {
-      throw StateError('This image is no longer available. Choose it again.');
+      throw StateError('This file is no longer available. Choose it again.');
     }
   }
 
   static StickerInput photo(XFile file) =>
       StickerInput(file.name, file.readAsBytes, file.length);
+  static StickerInput video(XFile file) =>
+      StickerInput(file.name, file.readAsBytes, file.length, isVideo: true);
 }
 
 Future<Uint8List> blankStickerCanvas() async {
@@ -116,15 +142,32 @@ Future<StickerSource?> showStickerSource(
                   Icons.camera_front_outlined,
                   'Selfie camera',
                 ),
+                (
+                  StickerSource.video,
+                  Icons.video_library_outlined,
+                  'Pick video',
+                ),
+                (
+                  StickerSource.recordVideo,
+                  Icons.videocam_outlined,
+                  'Record video',
+                ),
               ])
                 Builder(
                   builder: (context) {
                     final photo =
                         option.$1 == StickerSource.camera ||
                         option.$1 == StickerSource.selfie;
+                    final needsCamera =
+                        photo || option.$1 == StickerSource.recordVideo;
                     final staticOnly = photo || option.$1 == StickerSource.text;
+                    final animatedOnly =
+                        option.$1 == StickerSource.video ||
+                        option.$1 == StickerSource.recordVideo;
                     final enabled =
-                        !(animated && staticOnly) && (!photo || camera);
+                        !(animated && staticOnly) &&
+                        !(!animated && animatedOnly) &&
+                        (!needsCamera || camera);
                     return ListTile(
                       leading: Icon(option.$2),
                       title: Text(option.$3),
@@ -133,6 +176,8 @@ Future<StickerSource?> showStickerSource(
                           ? Text(
                               animated && staticOnly
                                   ? 'Use a static pack for this source'
+                                  : !animated && animatedOnly
+                                  ? 'Use an animated pack for video clips'
                                   : 'Not available on this device',
                             )
                           : null,
@@ -162,14 +207,32 @@ Future<List<StickerInput>> pickStickerInputs(
   if (source == null || !context.mounted) return [];
   switch (source) {
     case StickerSource.file:
+      final animated = target['isAnimated'] == true;
       final files = await FilePicker.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'],
+        allowedExtensions: [
+          'png',
+          'jpg',
+          'jpeg',
+          'webp',
+          'gif',
+          'avif',
+          if (animated) ...['mp4', 'mov', 'webm', 'm4v'],
+        ],
       );
       return [
         for (final file in files)
           StickerInput(file.name, file.readAsBytes, file.length),
       ];
+    case StickerSource.video:
+    case StickerSource.recordVideo:
+      final clip = await ImagePicker().pickVideo(
+        source: source == StickerSource.video
+            ? ImageSource.gallery
+            : ImageSource.camera,
+        maxDuration: const Duration(seconds: 10),
+      );
+      return clip == null ? [] : [StickerInput.video(clip)];
     case StickerSource.text:
       final bytes = await blankStickerCanvas();
       return [

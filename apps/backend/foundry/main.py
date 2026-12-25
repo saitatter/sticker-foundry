@@ -64,7 +64,12 @@ class RequestSafety:
             await send(message)
 
         try:
-            limit = 11 * 1024 * 1024
+            path, method = scope["path"], scope["method"]
+            limit = (
+                25 * 1024 * 1024
+                if method == "POST" and path in {"/api/imports/video", "/api/imports/wastickers"}
+                else 11 * 1024 * 1024
+            )
             try:
                 size = int(headers.get("content-length", 0))
             except ValueError:
@@ -72,7 +77,6 @@ class RequestSafety:
             if size > limit:
                 return await error_response(413, "Request is too large")(scope, receive, response_send)
             settings = get_settings()
-            path, method = scope["path"], scope["method"]
             if (
                 not settings.testing
                 and method != "OPTIONS"

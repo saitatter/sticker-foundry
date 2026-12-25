@@ -11,7 +11,7 @@ LABEL org.opencontainers.image.source=$OCI_SOURCE \
       org.opencontainers.image.title="Sticker Foundry API and workers"
 
 COPY --from=uv /uv /uvx /usr/local/bin/
-RUN apt-get update && apt-get install -y --no-install-recommends tini libgomp1 \
+RUN apt-get update && apt-get install -y --no-install-recommends tini libgomp1 ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 1000 --create-home foundry \
     && mkdir /data && chown foundry:foundry /data

@@ -4,7 +4,7 @@ import base64
 import hashlib
 import io
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import Response
 from PIL import Image
 
@@ -14,6 +14,7 @@ from .images import background_cutout, open_image
 from .models import User
 from .packs import media_options, upload_bytes
 from .schemas import MediaOptions
+from .video import MAX_VIDEO_DURATION, validate_video_upload, video_to_animated_webp
 
 router = APIRouter(prefix="/imports", tags=["Imports"])
 
@@ -53,3 +54,18 @@ def preview_cutout(
             fail(400, "Cutout preview is only available for static images")
     result = background_cutout(content, options)
     return Response(content=result, media_type="image/png")
+
+
+@router.post("/video")
+def convert_video(
+    file: UploadFile = File(...),
+    start: float = Form(0.0),
+    duration: float = Form(MAX_VIDEO_DURATION),
+    fps: int = Form(15),
+    user: User = Depends(current_user),
+):
+    content = validate_video_upload(file)
+    result = video_to_animated_webp(
+        content, filename=file.filename or "clip.mp4", start=start, duration=duration, fps=fps
+    )
+    return Response(content=result, media_type="image/webp")

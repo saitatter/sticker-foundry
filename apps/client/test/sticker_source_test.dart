@@ -117,11 +117,52 @@ void main() {
       );
       expect(camera.enabled, isFalse);
       expect(text.enabled, isFalse);
+      final pickVideo = tester.widget<ListTile>(
+        find.ancestor(
+          of: find.text('Pick video'),
+          matching: find.byType(ListTile),
+        ),
+      );
+      final recordVideo = tester.widget<ListTile>(
+        find.ancestor(
+          of: find.text('Record video'),
+          matching: find.byType(ListTile),
+        ),
+      );
+      expect(pickVideo.enabled, isTrue);
+      expect(recordVideo.enabled, isTrue);
       await tester.tap(find.text('Select file'));
       await tester.pumpAndSettle();
       expect(selected, StickerSource.file);
     },
   );
+
+  testWidgets('video sources are disabled for static packs', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showStickerSource(
+              context,
+              animated: false,
+              cameraSupported: true,
+            ),
+            child: const Text('Add'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    for (final name in ['Pick video', 'Record video']) {
+      final tile = tester.widget<ListTile>(
+        find.ancestor(of: find.text(name), matching: find.byType(ListTile)),
+      );
+      expect(tile.enabled, isFalse);
+    }
+    expect(isVideoFileName('clip.MP4'), isTrue);
+    expect(isVideoFileName('photo.png'), isFalse);
+  });
 
   test('photo selection preserves front camera choice and bounds gallery selection without metadata access', () async {
     final prefs = await SharedPreferences.getInstance();

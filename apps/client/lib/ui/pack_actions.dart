@@ -66,12 +66,38 @@ extension _PackActions on _PackScreenState {
       }
       if (!mounted || s.scope != scope) return;
       final isAnimated = pack?['isAnimated'] == true && !tray;
+      var inputName = file.name;
+      if (file.isVideo) {
+        if (!isAnimated) {
+          s.error = 'Use an animated pack for video clips.';
+          s.changed();
+          return;
+        }
+        Uint8List? converted;
+        await s.run(() async {
+          converted = await s.api.request(
+            'imports/video',
+            method: 'POST',
+            raw: true,
+            file: bytes,
+            fileName: file.name,
+          ) as Uint8List;
+        });
+        if (s.error != null ||
+            converted == null ||
+            !mounted ||
+            s.scope != scope) {
+          return;
+        }
+        bytes = converted!;
+        inputName = 'video-sticker.webp';
+      }
       EditedMedia? media;
       if (sharedRecipe != null) {
         await s.run(() async {
           media = await renderEditedMedia(
             bytes,
-            file.name,
+            inputName,
             sharedRecipe!,
             animated: isAnimated,
           );
@@ -81,7 +107,7 @@ extension _PackActions on _PackScreenState {
         media = await editMedia(
           context,
           bytes,
-          file.name,
+          inputName,
           animated: isAnimated,
           tray: tray,
           allowBatch: files.length > 1 && replace == null && !tray,

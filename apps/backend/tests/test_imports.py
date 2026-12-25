@@ -88,3 +88,55 @@ def test_cutout_preview_runs_removal_and_validates_inputs(client, owner):
     with Image.open(io.BytesIO(response.content)) as cutout:
         assert cutout.getpixel((0, 0))[3] == 0
         assert cutout.getpixel((16, 16))[3] == 255
+
+
+def test_video_conversion_validates_and_converts_clips(client, owner, monkeypatch):
+    import json
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    _, headers = owner
+    url = "/api/imports/video"
+    assert client.post(url, files={"file": ("a.mp4", b"video", "video/mp4")}).status_code == 401
+    assert (
+        client.post(url, headers=headers, files={"file": ("a.txt", b"hello", "text/plain")}).status_code
+        == 400
+    )
+
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    assert (
+        client.post(url, headers=headers, files={"file": ("a.mp4", b"video", "video/mp4")}).status_code == 503
+    )
+
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    animated = image_bytes(animated=True)
+
+    def fake_run(args, **kwargs):
+        if "ffprobe" in args[0]:
+            stdout = json.dumps({"streams": [{"width": 640, "height": 480}]}).encode()
+            return subprocess.CompletedProcess(args, 0, stdout=stdout, stderr=b"")
+        Path(args[-1]).write_bytes(animated)
+        return subprocess.CompletedProcess(args, 0, stdout=b"", stderr=b"")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    response = client.post(
+        url,
+        headers=headers,
+        files={"file": ("clip.mp4", b"fake-mp4-data", "video/mp4")},
+        data={"start": "1.0", "duration": "4.0", "fps": "12"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("image/webp")
+    with Image.open(io.BytesIO(response.content)) as converted:
+        assert getattr(converted, "n_frames", 1) >= 2
+
+    # Rejects clips exceeding the configured pixel budget before decoding.
+    monkeypatch.setenv("UPLOAD_MAX_PIXELS", "1000")
+    get_settings.cache_clear()
+    too_large = client.post(
+        url,
+        headers=headers,
+        files={"file": ("clip.mp4", b"fake-mp4-data", "video/mp4")},
+    )
+    assert too_large.status_code == 400 and "exceeds" in too_large.json()["message"]
