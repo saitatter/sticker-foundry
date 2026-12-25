@@ -23,6 +23,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 
 ### CI & Build
 
+- **Faster checks:** run browser acceptance in parallel, one job per browser, and reuse Gradle downloads for Android builds.
 - **No prebuilt macOS app:** releases and CI no longer build for macOS or iOS, because GitHub does not assign macOS runners to this project.
 - **PR title check runs again:** use the `pull_request` trigger, because GitHub now blocks `pull_request_target` on public repositories by default.
 - **Dependency audit passes:** temporarily ignore CVE-2026-137940 in Pillow, which has no fixed release and affects `ImageMath`, unused here.
