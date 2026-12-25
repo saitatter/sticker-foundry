@@ -7,7 +7,7 @@ x-ai: &ai
       WITH_AI: "true"
   environment:
     BACKGROUND_REMOVAL_COMMAND: ${BACKGROUND_REMOVAL_COMMAND:-python -m foundry.remove_background u2net {input} {output}}
-    PERSON_CUTOUT_COMMAND: ${PERSON_CUTOUT_COMMAND:-python -m foundry.remove_background birefnet-general-lite {input} {output}}
+    PERSON_CUTOUT_COMMAND: ${PERSON_CUTOUT_COMMAND:-python -m foundry.remove_background birefnet-lite-512 {input} {output}}
 
 services:
   backend:
