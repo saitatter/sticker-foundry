@@ -3,9 +3,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:sticker_foundry/editor/editor_document.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sticker_foundry/editor/editor_painter.dart';
 import 'package:sticker_foundry/editor/editor_renderer.dart';
+import 'package:sticker_foundry/editor/image_editor.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -379,6 +380,97 @@ void main() {
     output.dispose();
     frame.dispose();
     codec.dispose();
+  });
+
+  testWidgets('editor previews server cutout and can restore the original', (
+    tester,
+  ) async {
+    final original = img.Image(width: 32, height: 32, numChannels: 4);
+    img.fill(original, color: img.ColorRgba8(255, 255, 255, 255));
+    final cutout = img.Image(width: 32, height: 32, numChannels: 4);
+    img.fillRect(
+      cutout,
+      x1: 8,
+      y1: 8,
+      x2: 23,
+      y2: 23,
+      color: img.ColorRgba8(20, 200, 40, 255),
+    );
+    final originalBytes = Uint8List.fromList(img.encodePng(original));
+    final cutoutBytes = Uint8List.fromList(img.encodePng(cutout));
+    final calls = <String>[];
+    EditedMedia? saved;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              saved = await editMedia(
+                context,
+                originalBytes,
+                'photo.png',
+                previewCutout: (bytes, name, options) async {
+                  calls.add('${options['backgroundRemovalMode']}');
+                  return cutoutBytes;
+                },
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (
+      var i = 0;
+      i < 40 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Background'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('People'));
+    await tester.tap(find.text('People'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Preview cutout now'));
+    await tester.tap(find.text('Preview cutout now'));
+    await tester.pump();
+    for (
+      var i = 0;
+      i < 40 && find.text('Restore original').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    expect(calls, ['person']);
+    expect(find.text('Restore original'), findsOneWidget);
+
+    await tester.tap(find.text('Use image'));
+    await tester.pump();
+    for (var i = 0; i < 40 && saved == null; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(saved, isNotNull);
+    expect(saved!.options['backgroundRemovalMode'], 'none');
+    expect(saved!.bytes, cutoutBytes);
   });
 
   test(

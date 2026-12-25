@@ -509,10 +509,40 @@ extension _EditorPanel on _ImageEditorState {
               : (v) => rebuild(() => background = v.first),
         ),
         Text(
-          background == 'person'
-              ? 'Your server cuts out the person with an AI model and adds a white sticker border when you save. Without the AI option on the server, the general cleanup is used.'
-              : 'Background removal is processed by your server when you save.',
+          cutoutApplied
+              ? 'Preview applied. Refine edges with Erase or Restore, or restore the original photo.'
+              : background == 'person'
+              ? 'Your server cuts out the person with an AI model and adds a white sticker border. Preview now to refine edges before saving.'
+              : 'Background removal runs on your server. Preview now to refine edges, or let it run when you save.',
         ),
+        if (widget.previewCutout != null && !widget.animated && !widget.tray)
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: background == 'none' || cutoutRunning || exporting
+                    ? null
+                    : runCutoutPreview,
+                icon: cutoutRunning
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_fix_high),
+                label: Text(
+                  cutoutRunning ? 'Cutting out...' : 'Preview cutout now',
+                ),
+              ),
+              if (cutoutApplied)
+                OutlinedButton.icon(
+                  onPressed: cutoutRunning || exporting ? null : revertCutout,
+                  icon: const Icon(Icons.restore),
+                  label: const Text('Restore original'),
+                ),
+            ],
+          ),
         if (background != 'none' || doc.removeLightBackground) ...[
           slider('Threshold', threshold, 180, 255, (v) => threshold = v),
           slider('Feather', feather, 0, 48, (v) => feather = v),

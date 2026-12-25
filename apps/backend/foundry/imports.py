@@ -1,16 +1,19 @@
-"""Read-only media inspection before a user confirms a folder import."""
+"""Read-only media inspection and preview cutouts before saving."""
 
 import base64
 import hashlib
 import io
 
 from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi.responses import Response
 from PIL import Image
 
 from .auth import current_user
-from .images import open_image
+from .common import fail
+from .images import background_cutout, open_image
 from .models import User
-from .packs import upload_bytes
+from .packs import media_options, upload_bytes
+from .schemas import MediaOptions
 
 router = APIRouter(prefix="/imports", tags=["Imports"])
 
@@ -34,3 +37,19 @@ def inspect_image(file: UploadFile = File(...), user: User = Depends(current_use
         "animated": frames > 1,
         "thumbnail": base64.b64encode(output.getvalue()).decode("ascii"),
     }
+
+
+@router.post("/cutout")
+def preview_cutout(
+    file: UploadFile = File(...),
+    options: MediaOptions = Depends(media_options),
+    user: User = Depends(current_user),
+):
+    if options.backgroundRemovalMode == "none":
+        fail(400, "Choose a background removal mode to preview")
+    content = upload_bytes(file)
+    with open_image(content) as image:
+        if getattr(image, "n_frames", 1) > 1:
+            fail(400, "Cutout preview is only available for static images")
+    result = background_cutout(content, options)
+    return Response(content=result, media_type="image/png")

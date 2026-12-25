@@ -7,10 +7,17 @@ import 'package:flutter/services.dart';
 import 'editor_document.dart';
 import 'editor_painter.dart';
 import 'editor_renderer.dart';
+import '../core/api.dart' show Json, userMessage;
 import '../ui/common.dart' show isTextEditingFocused;
 export 'editor_document.dart';
 
 part 'image_editor_panel.dart';
+
+typedef CutoutPreviewer = Future<Uint8List> Function(
+  Uint8List bytes,
+  String name,
+  Json options,
+);
 
 enum EditorTool {
   move,
@@ -37,6 +44,7 @@ Future<EditedMedia?> editMedia(
   bool allowBatch = false,
   bool textOnly = false,
   EditorRecipe? initial,
+  CutoutPreviewer? previewCutout,
 }) => Navigator.of(context).push<EditedMedia>(
   MaterialPageRoute(
     fullscreenDialog: true,
@@ -48,6 +56,7 @@ Future<EditedMedia?> editMedia(
       allowBatch: allowBatch,
       textOnly: textOnly,
       initial: initial,
+      previewCutout: previewCutout,
     ),
   ),
 );
@@ -57,6 +66,7 @@ class ImageEditor extends StatefulWidget {
   final String name;
   final bool animated, tray, allowBatch, textOnly;
   final EditorRecipe? initial;
+  final CutoutPreviewer? previewCutout;
   const ImageEditor({
     super.key,
     required this.bytes,
@@ -66,6 +76,7 @@ class ImageEditor extends StatefulWidget {
     this.allowBatch = false,
     this.textOnly = false,
     this.initial,
+    this.previewCutout,
   });
   @override
   State<ImageEditor> createState() => _ImageEditorState();
@@ -110,11 +121,15 @@ class _ImageEditorState extends State<ImageEditor>
   bool get cleanup => doc.cleanup;
   set cleanup(bool v) => doc.cleanup = v;
   bool exporting = false,
+      cutoutRunning = false,
+      cutoutApplied = false,
       compare = false,
       optimize = false,
       compressAnimation = true,
       applyAll = false,
       playing = false;
+  late Uint8List activeBytes = widget.bytes;
+  ui.Image? originalFrame;
   final frames = <ui.Image>[];
   AnimationTiming timing = AnimationTiming([]);
   late final timeline = AnimationController(vsync: this)..addListener(tick);
@@ -176,6 +191,9 @@ class _ImageEditorState extends State<ImageEditor>
       duration = widget.animated ? timing.seconds : 1;
       frames.addAll(loaded);
       loaded.clear();
+      if (!widget.animated && frames.isNotEmpty) {
+        originalFrame = frames.first.clone();
+      }
       final start = (widget.initial?.trimStart ?? 0.0)
           .clamp(0.0, math.max(0.0, duration - .1))
           .toDouble();
@@ -273,6 +291,7 @@ class _ImageEditorState extends State<ImageEditor>
     previewEpoch++;
     timeline.dispose();
     preview?.dispose();
+    originalFrame?.dispose();
     for (final frame in frames) {
       frame.dispose();
     }
@@ -365,8 +384,84 @@ class _ImageEditorState extends State<ImageEditor>
     });
   }
 
+  Future<void> runCutoutPreview() async {
+    final previewer = widget.previewCutout;
+    if (previewer == null ||
+        background == 'none' ||
+        cutoutRunning ||
+        exporting ||
+        widget.animated ||
+        widget.tray) {
+      return;
+    }
+    setState(() {
+      cutoutRunning = true;
+      failure = null;
+    });
+    ui.Codec? codec;
+    ui.Image? nextFrame;
+    try {
+      final result = await previewer(
+        activeBytes,
+        widget.name,
+        recipe.options(animated: false),
+      );
+      codec = await editorCodec(result, maxSide: 1024);
+      nextFrame = (await codec.getNextFrame()).image;
+      if (!mounted) {
+        nextFrame.dispose();
+        return;
+      }
+      final replaced = frames.isNotEmpty ? frames.first : null;
+      setState(() {
+        activeBytes = result;
+        if (frames.isEmpty) {
+          frames.add(nextFrame!);
+        } else {
+          frames[0] = nextFrame!;
+        }
+        nextFrame = null;
+        preparedKey = null;
+        background = 'none';
+        cutoutApplied = true;
+        cutoutRunning = false;
+      });
+      replaced?.dispose();
+      await updatePreview();
+    } catch (e) {
+      nextFrame?.dispose();
+      if (mounted) {
+        setState(() {
+          cutoutRunning = false;
+          failure = 'Cutout preview failed: ${userMessage(e)}';
+        });
+      }
+    } finally {
+      codec?.dispose();
+    }
+  }
+
+  Future<void> revertCutout() async {
+    if (!cutoutApplied || cutoutRunning || exporting) return;
+    if (originalFrame == null) return;
+    final replaced = frames.isNotEmpty ? frames.first : null;
+    setState(() {
+      activeBytes = widget.bytes;
+      if (frames.isEmpty) {
+        frames.add(originalFrame!.clone());
+      } else {
+        frames[0] = originalFrame!.clone();
+      }
+      preparedKey = null;
+      cutoutApplied = false;
+      failure = null;
+    });
+    replaced?.dispose();
+    await updatePreview();
+  }
+
   Future<void> save() async {
-    if (preview == null || exporting) return;
+    if (preview == null || exporting || cutoutRunning) return;
     if (widget.textOnly && doc.texts.isEmpty) {
       setState(() => failure = 'Add text before saving this sticker.');
       return;
@@ -380,8 +475,8 @@ class _ImageEditorState extends State<ImageEditor>
     });
     try {
       final media = await renderEditedMedia(
-        widget.bytes,
-        widget.name,
+        activeBytes,
+        cutoutApplied && !doc.transformed ? 'cutout-sticker.png' : widget.name,
         recipe,
         animated: widget.animated,
         tray: widget.tray,
@@ -956,8 +1051,9 @@ class _ImageEditorState extends State<ImageEditor>
                       child: CustomPaint(
                         size: size,
                         painter: ViewportPainter(
-                          compare && frames.isNotEmpty
-                              ? frames[frameIndex]
+                          compare &&
+                                  (originalFrame != null || frames.isNotEmpty)
+                              ? (originalFrame ?? frames[frameIndex])
                               : preview,
                           compare ? EditDocument() : doc,
                           tool == EditorTool.crop,
@@ -1027,14 +1123,16 @@ class _ImageEditorState extends State<ImageEditor>
                     .toList(),
               ),
             );
-            final controls = Container(
-              width: wide ? 300 : double.infinity,
-              constraints: BoxConstraints(
-                maxHeight: wide ? double.infinity : 210,
-              ),
-              padding: const EdgeInsets.all(12),
+            final controls = Material(
               color: Theme.of(context).colorScheme.surface,
-              child: SingleChildScrollView(child: panel()),
+              child: Container(
+                width: wide ? 300 : double.infinity,
+                constraints: BoxConstraints(
+                  maxHeight: wide ? double.infinity : 210,
+                ),
+                padding: const EdgeInsets.all(12),
+                child: SingleChildScrollView(child: panel()),
+              ),
             );
             return Column(
               children: [

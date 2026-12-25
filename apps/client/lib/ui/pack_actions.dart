@@ -1,6 +1,17 @@
 part of 'pack.dart';
 
 extension _PackActions on _PackScreenState {
+  CutoutPreviewer? get cutoutPreviewer => s.offline
+      ? null
+      : (data, fileName, options) async => await s.api.request(
+          'imports/cutout',
+          method: 'POST',
+          raw: true,
+          file: data,
+          fileName: fileName,
+          fields: options,
+        ) as Uint8List;
+
   Future<void> upload({
     String? replace,
     bool tray = false,
@@ -76,6 +87,7 @@ extension _PackActions on _PackScreenState {
           allowBatch: files.length > 1 && replace == null && !tray,
           initial: file.recipe,
           textOnly: file.textOnly,
+          previewCutout: !isAnimated && !tray ? cutoutPreviewer : null,
         );
         if (media?.applyToAll == true) sharedRecipe = media!.recipe;
       }
@@ -105,6 +117,7 @@ extension _PackActions on _PackScreenState {
         bytes,
         sticker['fileName'],
         animated: pack?['isAnimated'] == true,
+        previewCutout: pack?['isAnimated'] != true ? cutoutPreviewer : null,
         initial: EditorRecipe(
           document: EditDocument(),
           emojis: (sticker['emojis'] as List? ?? []).join(', '),
