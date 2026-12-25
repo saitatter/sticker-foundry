@@ -140,3 +140,75 @@ def test_video_conversion_validates_and_converts_clips(client, owner, monkeypatc
         files={"file": ("clip.mp4", b"fake-mp4-data", "video/mp4")},
     )
     assert too_large.status_code == 400 and "exceeds" in too_large.json()["message"]
+
+
+def test_wastickers_export_and_import_roundtrip_and_safety(client, owner):
+    import zipfile
+
+    _, headers = owner
+    pack = client.post(
+        "/api/packs",
+        headers=headers,
+        json={"name": "Cafe Pack", "publisher": "Barista", "isPublic": True},
+    ).json()
+    for color in ((220, 40, 40, 255), (40, 200, 60, 255), (40, 80, 220, 255)):
+        buf = io.BytesIO()
+        Image.new("RGBA", (64, 64), color).save(buf, format="PNG")
+        assert (
+            client.post(
+                f"/api/packs/{pack['id']}/stickers",
+                headers=headers,
+                files={"file": ("sticker.png", buf.getvalue(), "image/png")},
+            ).status_code
+            == 201
+        )
+
+    exported = client.get(f"/api/packs/{pack['id']}/export?format=wastickers", headers=headers)
+    assert exported.status_code == 200, exported.text
+    assert exported.headers["content-disposition"].endswith('.wastickers"')
+    with zipfile.ZipFile(io.BytesIO(exported.content)) as archive:
+        names = set(archive.namelist())
+        assert {"title.txt", "author.txt", "tray.png", "01.webp", "02.webp", "03.webp"} <= names
+        assert archive.read("title.txt").decode() == "Cafe Pack"
+        assert archive.read("author.txt").decode() == "Barista"
+
+    pub_export = client.get(f"/api/public/packs/{pack['id']}/export?format=wastickers")
+    assert pub_export.status_code == 200
+
+    imported = client.post(
+        "/api/imports/wastickers",
+        headers=headers,
+        files={"file": ("cafe.wastickers", exported.content, "application/octet-stream")},
+    )
+    assert imported.status_code == 201, imported.text
+    created = imported.json()
+    assert created["id"] != pack["id"]
+    assert created["name"] == "Cafe Pack"
+    assert created["publisher"] == "Barista"
+    assert created["isAnimated"] is False
+    assert len(created["stickers"]) == 3
+
+    # Rejects unsafe archive paths (zip slip).
+    bad_buf = io.BytesIO()
+    with zipfile.ZipFile(bad_buf, "w") as archive:
+        archive.writestr("../escape.webp", image_bytes())
+    assert (
+        client.post(
+            "/api/imports/wastickers",
+            headers=headers,
+            files={"file": ("bad.wastickers", bad_buf.getvalue(), "application/octet-stream")},
+        ).status_code
+        == 400
+    )
+
+    # Rejects mixing static and animated stickers in one archive.
+    mixed_buf = io.BytesIO()
+    with zipfile.ZipFile(mixed_buf, "w") as archive:
+        archive.writestr("01.webp", image_bytes(animated=False))
+        archive.writestr("02.webp", image_bytes(animated=True))
+    mixed = client.post(
+        "/api/imports/wastickers",
+        headers=headers,
+        files={"file": ("mixed.wastickers", mixed_buf.getvalue(), "application/octet-stream")},
+    )
+    assert mixed.status_code == 400 and "mix" in mixed.json()["message"]

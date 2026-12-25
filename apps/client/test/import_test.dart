@@ -8,6 +8,7 @@ import 'package:sticker_foundry/core/api.dart';
 import 'package:sticker_foundry/core/store.dart';
 import 'package:sticker_foundry/importing/session.dart';
 import 'package:sticker_foundry/importing/source.dart';
+import 'package:sticker_foundry/ui/import_stickers.dart';
 
 class ImportStore extends FoundryStore {
   final uploads = <String>[];
@@ -33,6 +34,12 @@ class ImportStore extends FoundryStore {
               'thumbnail': '',
             }),
             200,
+          );
+        }
+        if (request.url.path.endsWith('/wastickers')) {
+          return http.Response(
+            jsonEncode({'id': 'imported-wa', 'name': 'From WA'}),
+            201,
           );
         }
         expect(request.url.path, '/api/packs');
@@ -184,5 +191,23 @@ void main() {
     };
     await session.importSelected('Found', 'QA');
     expect(store.uploads.length, 1);
+  });
+
+  test('wastickers archive import uploads and enforces size limits', () async {
+    final store = ImportStore();
+    final pack = await importWastickersArchive(
+      store,
+      Uint8List.fromList([80, 75, 5, 6]),
+      'friends.wastickers',
+    );
+    expect(pack['id'], 'imported-wa');
+    expect(
+      () => importWastickersArchive(
+        store,
+        Uint8List(20 * 1024 * 1024 + 1),
+        'huge.wastickers',
+      ),
+      throwsStateError,
+    );
   });
 }

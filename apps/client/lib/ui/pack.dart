@@ -255,13 +255,26 @@ class _PackScreenState extends State<PackScreen> {
     );
   }
 
-  Future<void> export({bool share = false}) => s.run(() async {
-    final bytes = widget.public
-        ? await s.api.request('public/$base/export', auth: false, raw: true)
-              as Uint8List
-        : await s.export(widget.id);
-    await download(bytes, '${pack!['name']}.zip', share: share);
-  });
+  Future<void> export({bool share = false, bool wastickers = false}) =>
+      s.run(() async {
+        final suffix = wastickers ? '?format=wastickers' : '';
+        final bytes = widget.public
+            ? await s.api.request(
+                'public/$base/export$suffix',
+                auth: false,
+                raw: true,
+              ) as Uint8List
+            : wastickers
+            ? await s.api.request('$base/export$suffix', raw: true) as Uint8List
+            : await s.export(widget.id);
+        final ext = wastickers ? 'wastickers' : 'zip';
+        await download(
+          bytes,
+          '${pack!['name']}.$ext',
+          share: share,
+          mimeType: wastickers ? 'application/octet-stream' : 'application/zip',
+        );
+      });
   void comments(Json sticker) {
     showModalBottomSheet(
       context: context,
@@ -386,6 +399,10 @@ class _PackScreenState extends State<PackScreen> {
                   await export();
                 case 'share':
                   await export(share: true);
+                case 'export-wastickers':
+                  await export(wastickers: true);
+                case 'share-wastickers':
+                  await export(share: true, wastickers: true);
                 case 'link':
                   await SharePlus.instance.share(
                     ShareParams(
@@ -451,6 +468,16 @@ class _PackScreenState extends State<PackScreen> {
                 const PopupMenuItem(value: 'export', child: Text('Export ZIP')),
               if (pack!['canExport'] == true)
                 const PopupMenuItem(value: 'share', child: Text('Share ZIP')),
+              if (pack!['canExport'] == true)
+                const PopupMenuItem(
+                  value: 'export-wastickers',
+                  child: Text('Export .wastickers'),
+                ),
+              if (pack!['canExport'] == true)
+                const PopupMenuItem(
+                  value: 'share-wastickers',
+                  child: Text('Share .wastickers'),
+                ),
               if (pack!['isPublic'] == true)
                 const PopupMenuItem(
                   value: 'link',

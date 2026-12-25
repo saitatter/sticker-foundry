@@ -1,0 +1,224 @@
+"""Import Sticker Maker (.wastickers) pack archives safely."""
+
+import io
+import json
+import zipfile
+from pathlib import Path
+from uuid import uuid4
+
+from sqlalchemy.orm import Session
+
+from .access import Access, quota
+from .common import audit, data, fail
+from .images import open_image, process_image
+from .media import stage_file
+from .models import Pack, Sticker, User
+from .storage import get_storage
+
+MAX_WASTICKERS_BYTES = 20 * 1024 * 1024
+MAX_WASTICKERS_UNCOMPRESSED = 32 * 1024 * 1024
+MAX_WASTICKERS_ENTRIES = 64
+MAX_TEXT_BYTES = 16 * 1024
+
+
+def validate_wastickers_upload(file) -> bytes:
+    content = file.file.read(MAX_WASTICKERS_BYTES + 1)
+    if len(content) > MAX_WASTICKERS_BYTES:
+        fail(413, f"Archive exceeds {MAX_WASTICKERS_BYTES} bytes")
+    if not content:
+        fail(400, "The archive is empty")
+    return content
+
+
+def _safe_entry_name(name: str) -> str:
+    if not name or name.startswith(("/", "\\")) or ":" in name:
+        fail(400, "Archive contains an unsafe path")
+    normalized = name.replace("\\", "/")
+    parts = [part for part in normalized.split("/") if part]
+    if any(part in {".", ".."} for part in parts):
+        fail(400, "Archive contains an unsafe path")
+    if len(parts) != 1:
+        fail(400, "Archive must keep sticker files at the top level")
+    return parts[0]
+
+
+def _read_archive(content: bytes) -> dict[str, bytes]:
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(content))
+    except zipfile.BadZipFile:
+        fail(400, "Upload is not a valid .wastickers archive")
+    entries: dict[str, bytes] = {}
+    total_size = 0
+    with archive:
+        infos = [info for info in archive.infolist() if not info.is_dir()]
+        if not infos:
+            fail(400, "The archive contains no files")
+        if len(infos) > MAX_WASTICKERS_ENTRIES:
+            fail(400, f"Archive contains too many files (max {MAX_WASTICKERS_ENTRIES})")
+        for info in infos:
+            name = _safe_entry_name(info.filename)
+            if name.startswith(".") or name.lower() == "__macosx":
+                continue
+            if info.file_size > MAX_WASTICKERS_UNCOMPRESSED:
+                fail(400, "Archive entry is too large")
+            with archive.open(info) as member:
+                remaining = MAX_WASTICKERS_UNCOMPRESSED - total_size
+                chunk = member.read(remaining + 1)
+            if len(chunk) > remaining:
+                fail(400, "Archive exceeds the maximum uncompressed size")
+            total_size += len(chunk)
+            entries[name] = chunk
+    return entries
+
+
+def _clean_text(raw: bytes | None, fallback: str) -> str:
+    if not raw or len(raw) > MAX_TEXT_BYTES:
+        return fallback[:128]
+    text = raw.decode("utf-8", errors="ignore").strip().splitlines()
+    return (text[0].strip() if text else fallback)[:128] or fallback[:128]
+
+
+def _extract_metadata(
+    entries: dict[str, bytes], filename: str, user: User
+) -> tuple[str, str, dict[str, list[str]]]:
+    lower_map = {name.lower(): name for name in entries}
+    fallback_name = Path(filename).stem.strip() or "Imported Pack"
+    fallback_author = (user.display_name or user.email.split("@")[0] or "Sticker Foundry").strip()
+    emoji_map: dict[str, list[str]] = {}
+    name = fallback_name
+    author = fallback_author
+
+    if "contents.json" in lower_map:
+        raw = entries[lower_map["contents.json"]]
+        if len(raw) <= 256 * 1024:
+            try:
+                parsed = json.loads(raw.decode("utf-8"))
+                packs = parsed.get("sticker_packs") or []
+                if packs and isinstance(packs[0], dict):
+                    first = packs[0]
+                    if isinstance(first.get("name"), str) and first["name"].strip():
+                        name = first["name"].strip()[:128]
+                    if isinstance(first.get("publisher"), str) and first["publisher"].strip():
+                        author = first["publisher"].strip()[:128]
+                    for item in first.get("stickers") or []:
+                        if isinstance(item, dict) and isinstance(item.get("image_file"), str):
+                            emojis = [
+                                e for e in (item.get("emojis") or []) if isinstance(e, str) and e.strip()
+                            ][:3]
+                            if emojis:
+                                emoji_map[item["image_file"].lower()] = emojis
+            except (UnicodeDecodeError, json.JSONDecodeError, TypeError):
+                pass
+
+    if "title.txt" in lower_map:
+        name = _clean_text(entries[lower_map["title.txt"]], name)
+    if "author.txt" in lower_map:
+        author = _clean_text(entries[lower_map["author.txt"]], author)
+    return name, author, emoji_map
+
+
+def import_wastickers(db: Session, user: User, content: bytes, *, filename: str = "pack.wastickers"):
+    entries = _read_archive(content)
+    name, publisher, emoji_map = _extract_metadata(entries, filename, user)
+
+    tray_bytes: bytes | None = None
+    sticker_entries: list[tuple[str, bytes]] = []
+    other_images: list[tuple[str, bytes]] = []
+
+    for entry_name in sorted(entries):
+        lower = entry_name.lower()
+        if lower in {"title.txt", "author.txt", "contents.json"}:
+            continue
+        suffix = Path(lower).suffix
+        if suffix not in {".webp", ".png", ".jpg", ".jpeg", ".gif"}:
+            continue
+        if lower.startswith("tray") or lower in {"icon.png", "icon.webp"}:
+            if tray_bytes is None:
+                tray_bytes = entries[entry_name]
+            continue
+        if suffix == ".webp":
+            sticker_entries.append((entry_name, entries[entry_name]))
+        else:
+            other_images.append((entry_name, entries[entry_name]))
+
+    # Sticker Maker stores tray icons as a single .png alongside .webp stickers.
+    if tray_bytes is None and len(other_images) == 1 and sticker_entries:
+        tray_bytes = other_images[0][1]
+    elif not sticker_entries and other_images:
+        sticker_entries = other_images
+
+    if not sticker_entries:
+        fail(400, "Archive contains no sticker images")
+    if len(sticker_entries) > 30:
+        fail(400, "A pack can contain at most 30 stickers")
+
+    animated_flags = []
+    for _, raw in sticker_entries:
+        with open_image(raw) as checked:
+            animated_flags.append(getattr(checked, "n_frames", 1) > 1)
+    if any(animated_flags) and not all(animated_flags):
+        fail(400, "Archive cannot mix static and animated stickers")
+    is_animated = all(animated_flags)
+
+    processed = []
+    seen_hashes: set[str] = set()
+    for entry_name, raw in sticker_entries:
+        result = process_image(raw, animated=is_animated)
+        if result.perceptual_hash in seen_hashes:
+            continue
+        seen_hashes.add(result.perceptual_hash)
+        processed.append((entry_name, result))
+
+    if not processed:
+        fail(400, "Archive contains no valid stickers")
+
+    tray_source = tray_bytes if tray_bytes is not None else sticker_entries[0][1]
+    tray_result = process_image(tray_source, tray=True, auto_tray=tray_bytes is None)
+
+    total_bytes = sum(item.size for _, item in processed) + tray_result.size
+    quota(db, user.id, total_bytes)
+
+    pack = Pack(
+        owner_id=user.id,
+        name=name,
+        publisher=publisher,
+        is_animated=is_animated,
+    )
+    db.add(pack)
+    db.flush()
+
+    storage = get_storage()
+    cover_key = storage.new_cover_key(pack.id)
+    stage_file(db, cover_key, tray_result.content)
+    pack.cover_key = cover_key
+
+    for position, (entry_name, item) in enumerate(processed):
+        stored_name = f"{uuid4()}.webp"
+        key = storage.pack_key(pack.id, stored_name)
+        stage_file(db, key, item.content)
+        db.add(
+            Sticker(
+                pack_id=pack.id,
+                file_name=stored_name,
+                storage_key=key,
+                position=position,
+                mime_type="image/webp",
+                width=item.width,
+                height=item.height,
+                emojis=emoji_map.get(entry_name.lower(), ["\U0001f600"]),
+                size_bytes=item.size,
+                sha256=item.sha256,
+                perceptual_hash=item.perceptual_hash,
+            )
+        )
+
+    db.flush()
+    audit(
+        db,
+        user.id,
+        "pack.import.wastickers",
+        "pack",
+        pack.id,
+        {"stickerCount": len(processed), "after": data(pack, exclude=("coverKey",))},
+    )
+    return Access(db, user.id).summary(pack, detail=True)

@@ -1,8 +1,11 @@
 import hashlib
+import io
 import json
 import os
 import zipfile
 from uuid import uuid4
+
+from PIL import Image
 
 from .access import stickers
 from .common import fail
@@ -120,6 +123,38 @@ def build_zip(db, pack):
                 if "/" in row.file_name or "\\" in row.file_name or row.file_name in {".", ".."}:
                     raise ValueError("Unsafe sticker filename")
                 archive.writestr(row.file_name, storage.read(row.storage_key))
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return target, checksum
+
+
+def build_wastickers(db, pack):
+    contents(db, pack)
+    rows = export_stickers(db, pack)
+    checksum = content_hash(pack, rows)
+    directory = get_settings().export_directory.resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / f"{pack.id}-{checksum}.wastickers"
+    if not target.is_relative_to(directory):
+        raise ValueError("Unsafe export path")
+    if target.is_file():
+        return target, checksum
+    temporary = target.with_suffix(f".{uuid4()}.tmp")
+    storage = get_storage()
+    try:
+        if not pack.cover_key:
+            fail(400, "Set a tray icon before exporting")
+        with Image.open(io.BytesIO(storage.read(pack.cover_key))) as cover:
+            tray_buf = io.BytesIO()
+            cover.convert("RGBA").save(tray_buf, format="PNG")
+            tray_png = tray_buf.getvalue()
+        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+            archive.writestr("title.txt", pack.name.encode("utf-8"))
+            archive.writestr("author.txt", pack.publisher.encode("utf-8"))
+            archive.writestr("tray.png", tray_png)
+            for index, row in enumerate(rows, start=1):
+                archive.writestr(f"{index:02d}.webp", storage.read(row.storage_key))
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)

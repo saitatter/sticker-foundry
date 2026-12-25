@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -5,6 +8,26 @@ import '../core/api.dart';
 import '../core/store.dart';
 import '../importing/session.dart';
 import '../importing/source.dart';
+
+Future<Json> importWastickersArchive(
+  FoundryStore store,
+  Uint8List bytes,
+  String fileName,
+) async {
+  if (bytes.length > 20 * 1024 * 1024) {
+    throw StateError('Choose a .wastickers archive smaller than 20 MB.');
+  }
+  final pack = object(
+    await store.api.request(
+      'imports/wastickers',
+      method: 'POST',
+      file: bytes,
+      fileName: fileName,
+    ),
+  );
+  await store.refresh();
+  return pack;
+}
 
 class ImportStickersScreen extends StatefulWidget {
   final FoundryStore store;
@@ -30,6 +53,34 @@ class _ImportStickersScreenState extends State<ImportStickersScreen> {
     try {
       final selection = await (folder ? chooseFolder() : chooseImages());
       if (selection != null && mounted) await session.analyze(selection);
+    } catch (e) {
+      if (mounted) setState(() => pickerError = userMessage(e));
+    } finally {
+      if (mounted) setState(() => picking = false);
+    }
+  }
+
+  Future<void> chooseWastickers() async {
+    setState(() {
+      picking = true;
+      pickerError = null;
+    });
+    try {
+      final files = await FilePicker.pickFiles(type: FileType.any);
+      if (files.isEmpty || !mounted) return;
+      final file = files.first;
+      final lower = file.name.toLowerCase();
+      if (!lower.endsWith('.wastickers') && !lower.endsWith('.zip')) {
+        throw StateError('Choose a .wastickers or .zip sticker pack archive.');
+      }
+      final bytes = await file.readAsBytes();
+      final pack = await importWastickersArchive(
+        widget.store,
+        bytes,
+        file.name,
+      );
+      if (!mounted) return;
+      context.go('/app/packs/${pack['id']}/stickers');
     } catch (e) {
       if (mounted) setState(() => pickerError = userMessage(e));
     } finally {
@@ -123,6 +174,11 @@ class _ImportStickersScreenState extends State<ImportStickersScreen> {
                                     Icons.photo_library_outlined,
                                   ),
                                   label: const Text('Choose images'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: busy ? null : chooseWastickers,
+                                  icon: const Icon(Icons.archive_outlined),
+                                  label: const Text('Import .wastickers'),
                                 ),
                               ],
                             ),
