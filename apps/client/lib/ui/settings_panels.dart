@@ -345,6 +345,23 @@ class TeamScreen extends StatefulWidget {
 
 class _TeamScreenState extends State<TeamScreen> {
   late Future<dynamic> request;
+
+  Future<void> endMembership(Json team) async {
+    final manage = team['canManage'] == true;
+    final question = manage
+        ? 'Delete ${team['name']}? Members lose access to its packs; the packs stay with their owners.'
+        : 'Leave ${team['name']}? You lose access to its packs.';
+    if (!await confirm(context, question)) return;
+    await widget.store.run(() async {
+      await widget.store.api.request(
+        manage ? 'teams/${widget.id}' : 'teams/${widget.id}/leave',
+        method: manage ? 'DELETE' : 'POST',
+      );
+      await widget.store.refresh();
+      if (mounted) context.go('/app/settings/teams');
+    }, success: manage ? 'Team deleted' : 'You left the team');
+  }
+
   @override
   void initState() {
     super.initState();
@@ -381,66 +398,83 @@ class _TeamScreenState extends State<TeamScreen> {
             ),
             title: Text('${team['name']}'),
             subtitle: Text('${team['description'] ?? ''}'),
-          ),
-          Expanded(
-            child: RemoteList(
-              store: widget.store,
-              path: 'teams/${widget.id}/members',
-              actions: [
-                if (team['canManage'] == true)
-                  TextButton.icon(
-                    icon: const Icon(Icons.person_add),
-                    label: const Text('Add member'),
-                    onPressed: () async {
-                      final data = await formDialog(
-                        context,
-                        'Add team member',
-                        {'email': 'Email'},
-                        choices: {
-                          'role': ['EDITOR', 'VIEWER'],
-                        },
-                      );
-                      if (data != null) {
-                        await widget.store.run(
-                          () => widget.store.api.request(
-                            'teams/${widget.id}/members',
-                            method: 'POST',
-                            data: data,
-                          ),
-                        );
-                      }
-                    },
-                  ),
-              ],
-              item: (member, reload) => ListTile(
-                title: Text('${member['user']['displayName']}'),
-                subtitle: Text(
-                  '${member['user']['email']} · ${member['role']}',
-                ),
-                trailing: team['canManage'] == true && member['role'] != 'OWNER'
-                    ? PopupMenuButton<String>(
-                        tooltip: 'Member actions',
-                        itemBuilder: (_) => ['EDITOR', 'VIEWER', 'REMOVE']
-                            .map(
-                              (v) => PopupMenuItem(
-                                value: v,
-                                child: Text(fieldLabel(v)),
-                              ),
-                            )
-                            .toList(),
-                        onSelected: (v) => widget.store.run(() async {
-                          await widget.store.api.request(
-                            'teams/${widget.id}/members/${member['id']}',
-                            method: v == 'REMOVE' ? 'DELETE' : 'PATCH',
-                            data: v == 'REMOVE' ? null : {'role': v},
-                          );
-                          reload();
-                        }),
-                      )
-                    : null,
+            trailing: TextButton.icon(
+              icon: Icon(
+                team['canManage'] == true ? Icons.delete_outline : Icons.logout,
               ),
+              label: Text(
+                team['canManage'] == true ? 'Delete team' : 'Leave team',
+              ),
+              onPressed: () => endMembership(team),
             ),
           ),
+          if (team['canManage'] != true)
+            const Expanded(
+              child: Center(
+                child: Text('Only the team owner sees its members.'),
+              ),
+            )
+          else
+            Expanded(
+              child: RemoteList(
+                store: widget.store,
+                path: 'teams/${widget.id}/members',
+                actions: [
+                  if (team['canManage'] == true)
+                    TextButton.icon(
+                      icon: const Icon(Icons.person_add),
+                      label: const Text('Add member'),
+                      onPressed: () async {
+                        final data = await formDialog(
+                          context,
+                          'Add team member',
+                          {'email': 'Email'},
+                          choices: {
+                            'role': ['EDITOR', 'VIEWER'],
+                          },
+                        );
+                        if (data != null) {
+                          await widget.store.run(
+                            () => widget.store.api.request(
+                              'teams/${widget.id}/members',
+                              method: 'POST',
+                              data: data,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                ],
+                item: (member, reload) => ListTile(
+                  title: Text('${member['user']['displayName']}'),
+                  subtitle: Text(
+                    '${member['user']['email']} · ${member['role']}',
+                  ),
+                  trailing:
+                      team['canManage'] == true && member['role'] != 'OWNER'
+                      ? PopupMenuButton<String>(
+                          tooltip: 'Member actions',
+                          itemBuilder: (_) => ['EDITOR', 'VIEWER', 'REMOVE']
+                              .map(
+                                (v) => PopupMenuItem(
+                                  value: v,
+                                  child: Text(fieldLabel(v)),
+                                ),
+                              )
+                              .toList(),
+                          onSelected: (v) => widget.store.run(() async {
+                            await widget.store.api.request(
+                              'teams/${widget.id}/members/${member['id']}',
+                              method: v == 'REMOVE' ? 'DELETE' : 'PATCH',
+                              data: v == 'REMOVE' ? null : {'role': v},
+                            );
+                            reload();
+                          }),
+                        )
+                      : null,
+                ),
+              ),
+            ),
         ],
       );
     },

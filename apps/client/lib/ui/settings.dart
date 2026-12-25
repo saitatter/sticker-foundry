@@ -45,6 +45,26 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> deleteAccount(BuildContext context) async {
+    final data = await formDialog(
+      context,
+      'Delete account',
+      {'password': 'Current password'},
+      secrets: {'password'},
+      message: 'This permanently deletes your account, packs, stickers, comments and the teams you own. It cannot be undone.',
+      submit: 'Delete account',
+    );
+    if (data == null) return;
+    await store.run(() async {
+      await store.api.request(
+        'auth/account/delete',
+        method: 'POST',
+        data: data,
+      );
+      await store.signOut();
+    }, success: 'Account deleted');
+  }
+
   void page(BuildContext context, String title, Widget body) => Navigator.push(
     context,
     MaterialPageRoute(
@@ -204,6 +224,13 @@ class SettingsScreen extends StatelessWidget {
           title: const Text('Sign out'),
           onTap: () => s.run(s.signOut),
         ),
+        if (!s.admin)
+          ListTile(
+            leading: const Icon(Icons.delete_forever_outlined),
+            title: const Text('Delete account'),
+            subtitle: const Text('Also deletes your packs and teams'),
+            onTap: () => deleteAccount(context),
+          ),
       ],
     );
   }

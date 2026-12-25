@@ -21,6 +21,7 @@ Create stickers from photos, text or existing packs, cut them out by hand or aut
 - **Choose a sticker source:** take a photo or selfie, open the gallery, select files, reuse a sticker from a compatible pack or start with text on a transparent canvas. Recover interrupted Android photo selections within their original account and server.
 - **Bring existing stickers into your library:** preview folder or file imports, skip identical files and split static/animated stickers into packs of up to 30. Use Android's scoped folder picker, stop and retry unfinished imports, and respect server upload limits.
 - **Arrange packs visually:** use a centered tray icon and a clean, numbered three-column phone grid. Hold and drag images to preview their order live, with automatic scrolling; save on release and undo cancelled or failed moves.
+- **Leave or delete what you no longer need:** leave a team, delete a team you own (packs stay with their owners), or delete your account with its packs. The administrator account cannot be deleted.
 
 ### Fixes
 
