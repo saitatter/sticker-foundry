@@ -21,6 +21,9 @@ from .sticker import finish_sticker
 
 log = logging.getLogger(__name__)
 
+# Stickers are 512px, so cutting out a full-size camera photo only costs time.
+PERSON_INPUT_SIDE = 1536
+
 
 @dataclass
 class ProcessedImage:
@@ -90,14 +93,27 @@ def run_remover(command: str, content: bytes) -> bytes:
     return result
 
 
+def shrink_photo(content: bytes, side: int) -> bytes:
+    """Return the upright photo scaled to at most ``side``, or unchanged when it already fits."""
+    with open_image(content) as source:
+        if max(source.size) <= side:
+            return content
+        image = ImageOps.exif_transpose(source).convert("RGBA")
+    image.thumbnail((side, side), Image.Resampling.LANCZOS)
+    output = io.BytesIO()
+    image.save(output, format="PNG", compress_level=1)
+    return output.getvalue()
+
+
 def background_cutout(content: bytes, options: MediaOptions) -> bytes:
     if options.backgroundRemovalMode == "none":
         return content
     settings = get_settings()
     mode = options.backgroundRemovalMode
     if mode == "person" and settings.person_cutout_command:
+        photo = shrink_photo(content, PERSON_INPUT_SIDE)
         try:
-            cutout = run_remover(settings.person_cutout_command, content)
+            cutout = run_remover(settings.person_cutout_command, photo)
             if (sticker := finish_sticker(cutout)) is not None:
                 return sticker
         except (OSError, subprocess.SubprocessError, HTTPException) as error:
@@ -226,7 +242,8 @@ def process_image(
                 output,
                 format="WEBP",
                 quality=quality,
-                method=6,
+                # The highest effort costs seconds on transparent stills and saves no space.
+                method=6 if animated and not tray else 4,
                 save_all=animated and not tray,
                 append_images=frames[1:] if animated and not tray else [],
                 duration=delays,

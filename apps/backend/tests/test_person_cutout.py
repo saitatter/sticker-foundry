@@ -56,6 +56,20 @@ def test_person_mode_runs_its_own_command_and_finishes_the_sticker(client, monke
     assert calls == ["segment"]
 
 
+def test_person_mode_shrinks_a_large_photo_before_the_model(client, monkeypatch):
+    get_settings().person_cutout_command = "segment {input} {output}"
+    sizes = []
+
+    def provider(args, **kwargs):
+        sizes.append(Image.open(args[1]).size)
+        Path(args[-1]).write_bytes(cutout())
+
+    monkeypatch.setattr(subprocess, "run", provider)
+    photo = png(Image.new("RGB", (3000, 2000), "gray"))
+    background_cutout(photo, MediaOptions(backgroundRemovalMode="person"))
+    assert sizes == [(1536, 1024)]
+
+
 def test_person_mode_falls_back_when_the_model_fails(client, monkeypatch):
     get_settings().person_cutout_command = "segment {input} {output}"
 
