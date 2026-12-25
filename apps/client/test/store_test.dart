@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +15,25 @@ TestStore storeWith(Future<http.Response> Function(http.Request) handler) =>
       );
 
 void main() {
+  test('an upload reloads the library once', () async {
+    final requests = <String>[];
+    final store = storeWith((request) async {
+      final path = request.url.path.split('/api/').last;
+      requests.add(path);
+      return http.Response(switch (path) {
+        'packs/p' => '{"id":"p","imageDataVersion":"1"}',
+        'packs/p/stickers/jobs' => '{"id":"job","status":"COMPLETED"}',
+        'sync/packs' => '{"packs":[{"id":"p","canExport":false}]}',
+        _ => '[]',
+      }, 200);
+    });
+    store.cached['p'] = {'id': 'p'};
+    await store.upload('p', Uint8List(1), 'a.png', {});
+    expect(requests.where((path) => path == 'packs'), hasLength(1));
+    expect(requests.where((path) => path == 'teams'), hasLength(1));
+    expect(requests, contains('sync/packs'));
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('image addresses change when the image changes', () async {

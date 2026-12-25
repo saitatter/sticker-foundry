@@ -316,11 +316,14 @@ class FoundryStore extends ChangeNotifier {
     await _index();
   }
 
-  Future<void> sync({String? id}) {
+  Future<void> sync({String? id, bool refreshLibrary = true}) {
     final owner = scope, generation = _cacheGeneration;
     final result = _cacheQueue.then((_) async {
       if (owner != scope || generation != _cacheGeneration) return;
       await _sync(id: id, owner: owner, generation: generation);
+      if (refreshLibrary && owner == scope && generation == _cacheGeneration) {
+        await refresh();
+      }
     });
     _cacheQueue = result.catchError((Object _) {});
     return result;
@@ -405,7 +408,6 @@ class FoundryStore extends ChangeNotifier {
     if (!current()) return;
     images.clear();
     covers.clear();
-    await refresh();
     notifyListeners();
   }
 
@@ -416,7 +418,7 @@ class FoundryStore extends ChangeNotifier {
     // A failed background download must not make a successful edit look unsaved.
     if (NativeBridge.android || cached.containsKey(id)) {
       try {
-        await sync(id: id);
+        await sync(id: id, refreshLibrary: false);
       } catch (e) {
         notice =
             'Saved online. Refresh the offline download. ${userMessage(e)}';
@@ -567,8 +569,6 @@ class FoundryStore extends ChangeNotifier {
     if (!tray) {
       await track({...object(result), 'label': filename}, packId);
     }
-    images.clear();
-    await refresh();
     await afterPackMutation(packId);
   }
 
