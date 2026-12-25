@@ -21,7 +21,6 @@ extension _PackActions on _PackScreenState {
         final shared = List<SharedMediaItem>.of(
           s.pendingShared.where((item) => !item.isWastickers),
         );
-        s.pendingShared = [];
         s.pendingSharePackId = null;
         s.changed();
         if (shared.isEmpty) return;
@@ -32,6 +31,7 @@ extension _PackActions on _PackScreenState {
               () => NativeBridge.readSharedItem(item.id),
               () async => item.size,
               isVideo: item.isVideo,
+              onHandled: () => s.releaseSharedItem(item.id),
             ),
         ];
       } else if (resumePhoto) {
@@ -126,7 +126,10 @@ extension _PackActions on _PackScreenState {
         );
         if (media?.applyToAll == true) sharedRecipe = media!.recipe;
       }
-      if (media == null) continue;
+      if (media == null) {
+        await file.onHandled?.call();
+        continue;
+      }
       if (s.scope != scope) return;
       await s.run(() async {
         await s.upload(
@@ -140,6 +143,7 @@ extension _PackActions on _PackScreenState {
         await load();
       });
       if (s.error != null) break;
+      await file.onHandled?.call();
     }
   }
 

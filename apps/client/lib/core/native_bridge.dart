@@ -47,14 +47,19 @@ class NativeBridge {
     });
   }
 
-  static Future<List<SharedMediaItem>> consumeSharedItems() async {
-    if (!android) return const [];
-    final raw = await channel.invokeMethod<List<Object?>>('consumeSharedItems');
-    if (raw == null) return const [];
-    return [
-      for (final entry in raw)
-        if (entry is Map) SharedMediaItem.fromMap(entry),
-    ];
+  static Future<({List<SharedMediaItem> items, int skipped})>
+  consumeSharedItems() async {
+    final raw = android
+        ? await channel.invokeListMethod<Map<Object?, Object?>>(
+                'consumeSharedItems',
+              ) ??
+              const <Map<Object?, Object?>>[]
+        : const <Map<Object?, Object?>>[];
+    final items = raw
+        .where((entry) => entry['skipped'] != true)
+        .map(SharedMediaItem.fromMap)
+        .toList();
+    return (items: items, skipped: raw.length - items.length);
   }
 
   static Future<Uint8List> readSharedItem(String id) async {
@@ -68,6 +73,10 @@ class NativeBridge {
       throw StateError('Shared file is no longer available.');
     }
     return bytes;
+  }
+
+  static Future<void> releaseSharedItem(String id) async {
+    if (android) await channel.invokeMethod('releaseSharedItem', {'id': id});
   }
 
   static Future<void> clearSharedItems() async {

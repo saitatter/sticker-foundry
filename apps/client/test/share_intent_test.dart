@@ -59,6 +59,13 @@ void main() {
                   'mimeType': 'image/png',
                   'size': 4,
                 },
+                {
+                  'id': 'item-2',
+                  'name': 'pack.wastickers',
+                  'mimeType': 'application/octet-stream',
+                  'size': 4,
+                },
+                {'skipped': true},
               ];
             case 'readSharedItem':
               expect((call.arguments as Map)['id'], 'item-1');
@@ -77,18 +84,27 @@ void main() {
 
     final store = FoundryStore(cache: MemoryCache());
     await store.checkSharedItems();
-    expect(store.pendingShared.length, 1);
+    expect(store.pendingShared.length, 2);
+    expect(store.error, startsWith('1 shared file was skipped'));
     expect(store.pendingShared.first.name, 'shared.png');
 
     final data = await NativeBridge.readSharedItem('item-1');
     expect(data, Uint8List.fromList([1, 2, 3, 4]));
+
+    await store.releaseSharedItem('item-2');
+    expect(store.pendingShared.single.id, 'item-1');
 
     await store.clearSharedItems();
     expect(store.pendingShared, isEmpty);
     expect(cleared, isTrue);
     expect(
       calls,
-      containsAll(['consumeSharedItems', 'readSharedItem', 'clearSharedItems']),
+      containsAll([
+        'consumeSharedItems',
+        'readSharedItem',
+        'releaseSharedItem',
+        'clearSharedItems',
+      ]),
     );
   });
 }

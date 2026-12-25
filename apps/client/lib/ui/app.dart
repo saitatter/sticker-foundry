@@ -334,7 +334,7 @@ class _HomeState extends State<Home> {
       await s.run(() async {
         final bytes = await NativeBridge.readSharedItem(item.id);
         final pack = await importWastickersArchive(s, bytes, item.name);
-        await s.clearSharedItems();
+        await s.releaseSharedItem(item.id);
         if (mounted) context.go('/app/packs/${pack['id']}/stickers');
       });
       return;

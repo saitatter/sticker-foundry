@@ -22,7 +22,10 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        shares.onIntent(intent)
+        shares.removeStale()
+        // A recreated activity or one reopened from Recents still carries the share it already received.
+        val reopened = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !reopened) shares.onIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {

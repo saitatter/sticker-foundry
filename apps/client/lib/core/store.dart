@@ -133,9 +133,23 @@ class FoundryStore extends ChangeNotifier {
   Future<void> checkSharedItems() async {
     try {
       final incoming = await NativeBridge.consumeSharedItems();
-      if (incoming.isEmpty) return;
-      pendingShared = [...pendingShared, ...incoming];
+      if (incoming.skipped > 0) {
+        error =
+            '${incoming.skipped} shared ${incoming.skipped == 1 ? 'file was' : 'files were'} skipped. Share images up to 10 MB, or videos and .wastickers packs up to 20 MB.';
+      } else if (incoming.items.isEmpty) {
+        return;
+      }
+      pendingShared = [...pendingShared, ...incoming.items];
       notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Forgets one shared file once it was saved or the user passed on it.
+  Future<void> releaseSharedItem(String id) async {
+    pendingShared = pendingShared.where((item) => item.id != id).toList();
+    notifyListeners();
+    try {
+      await NativeBridge.releaseSharedItem(id);
     } catch (_) {}
   }
 
