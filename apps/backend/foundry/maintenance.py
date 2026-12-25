@@ -39,7 +39,8 @@ def purge_exports():
     """Cached archives are rebuilt on demand."""
     directory = get_settings().export_directory
     oldest = (now() - EXPORT_RETENTION).replace(tzinfo=UTC).timestamp()
-    for path in directory.glob("*.zip"):
+    # Interrupted builds leave .tmp files behind.
+    for path in (path for pattern in ("*.zip", "*.wastickers", "*.tmp") for path in directory.glob(pattern)):
         try:
             if path.stat().st_mtime < oldest:
                 path.unlink()
