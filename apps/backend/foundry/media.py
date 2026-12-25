@@ -17,6 +17,37 @@ def stage_file(db, key, content):
     after_rollback(db, lambda: storage.delete(key))
 
 
+def upload_target(db, user_id, pack_id, replace_id, tray, version, *, lock=False):
+    """The pack and sticker an upload changes, if the user may still change them."""
+    access = Access(db, user_id)
+    pack = access.get(pack_id, permission="edit", lock=lock)
+    check_version(pack, version)
+    previous = None
+    if replace_id:
+        previous = db.scalar(
+            select(Sticker)
+            .where(Sticker.id == replace_id, Sticker.pack_id == pack_id)
+            .execution_options(populate_existing=True)
+        )
+        if previous is None:
+            fail(404, "Sticker not found")
+    elif not tray and len(stickers(db, pack_id)) >= 30:
+        fail(400, "A pack can contain at most 30 stickers")
+    return access, pack, previous
+
+
+def process_sticker(content, options, *, animated, needs_cover):
+    with open_image(content) as original:
+        count = getattr(original, "n_frames", 1)
+        if not animated and count > 1:
+            fail(400, "Static packs do not accept animated stickers")
+        if animated and count < 2:
+            fail(400, "Animated packs require animated sticker uploads")
+    prepared = content if animated else background_cutout(content, options)
+    result = process_image(prepared, animated=animated, options=options)
+    return result, process_image(prepared, tray=True, auto_tray=True) if needs_cover else None
+
+
 def apply_upload(
     db,
     user_id: str,
@@ -28,12 +59,19 @@ def apply_upload(
     tray=False,
     version=None,
 ):
-    access = Access(db, user_id)
-    pack = access.get(pack_id, permission="edit", lock=True)
-    check_version(pack, version)
+    access, pack, previous = upload_target(db, user_id, pack_id, replace_id, tray, version)
+    animated, needs_cover = pack.is_animated, not pack.cover_key
+    # Processing can take minutes: hold no lock or connection meanwhile, then check everything again.
+    db.commit()
+    if tray:
+        result, tray_result = process_image(content, tray=True), None
+    else:
+        result, tray_result = process_sticker(content, options, animated=animated, needs_cover=needs_cover)
+    access, pack, previous = upload_target(db, user_id, pack_id, replace_id, tray, version, lock=True)
+    if pack.is_animated != animated:
+        fail(409, "Pack changed on another device. Refresh and try again.")
     storage = get_storage()
     if tray:
-        result = process_image(content, tray=True)
         old = pack.cover_key
         key = storage.new_cover_key(pack_id)
         stage_file(db, key, result.content)
@@ -44,21 +82,6 @@ def apply_upload(
         audit(db, user_id, "pack.tray.update", "pack", pack_id, {"packId": pack_id})
         db.flush()
         return access.summary(pack, detail=True)
-    previous = None
-    if replace_id:
-        previous = db.scalar(select(Sticker).where(Sticker.id == replace_id, Sticker.pack_id == pack_id))
-        if previous is None:
-            fail(404, "Sticker not found")
-    elif len(stickers(db, pack_id)) >= 30:
-        fail(400, "A pack can contain at most 30 stickers")
-    with open_image(content) as original:
-        count = getattr(original, "n_frames", 1)
-        if not pack.is_animated and count > 1:
-            fail(400, "Static packs do not accept animated stickers")
-        if pack.is_animated and count < 2:
-            fail(400, "Animated packs require animated sticker uploads")
-    prepared = content if pack.is_animated else background_cutout(content, options)
-    result = process_image(prepared, animated=pack.is_animated, options=options)
     duplicate(db, pack_id, result.perceptual_hash, ignore=replace_id)
     quota(db, pack.owner_id, max(0, result.size - (previous.size_bytes if previous else 0)))
     filename = f"{uuid4()}.webp"
@@ -89,8 +112,7 @@ def apply_upload(
         sticker.emojis = [value for value in options.emojis if value][:3]
     if options.accessibilityText is not None:
         sticker.accessibility_text = options.accessibilityText
-    if not pack.cover_key:
-        tray_result = process_image(prepared, tray=True, auto_tray=True)
+    if tray_result and not pack.cover_key:
         cover = storage.new_cover_key(pack_id)
         stage_file(db, cover, tray_result.content)
         pack.cover_key = cover
