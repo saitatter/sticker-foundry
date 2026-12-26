@@ -204,9 +204,12 @@ class EditorRecipe {
   final String background, emojis, accessibilityText;
   final double trimStart, trimEnd, fps, quality;
   final bool optimize, animatedCompress, includeEmptyMetadata;
+  // White border of a People cutout, in sticker pixels.
+  final int personBorderWidth;
   EditorRecipe({
     required this.document,
     this.background = 'none',
+    this.personBorderWidth = 10,
     this.emojis = '',
     this.accessibilityText = '',
     this.trimStart = 0,
@@ -220,6 +223,7 @@ class EditorRecipe {
   EditorRecipe copy() => EditorRecipe(
     document: document.copy(),
     background: background,
+    personBorderWidth: personBorderWidth,
     emojis: emojis,
     accessibilityText: accessibilityText,
     trimStart: trimStart,
@@ -236,6 +240,8 @@ class EditorRecipe {
     double? bakedDuration,
   }) => {
     'backgroundRemovalMode': tray || animated ? 'none' : background,
+    if (!tray && !animated && background == 'person')
+      'personBorderWidth': personBorderWidth,
     'backgroundRemovalThreshold': document.threshold.round(),
     'backgroundRemovalFeather': document.feather.round(),
     'backgroundRemovalCleanupSpeckles': document.cleanup,

@@ -411,7 +411,9 @@ void main() {
                 originalBytes,
                 'photo.png',
                 previewCutout: (bytes, name, options) async {
-                  calls.add('${options['backgroundRemovalMode']}');
+                  calls.add(
+                    '${options['backgroundRemovalMode']} ${options['personBorderWidth']}',
+                  );
                   return cutoutBytes;
                 },
               );
@@ -441,6 +443,11 @@ void main() {
     await tester.ensureVisible(find.text('People'));
     await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
+    final border = find.byWidgetPredicate((w) => w is Slider && w.max == 32);
+    expect(find.text('10 px'), findsOneWidget);
+    tester.widget<Slider>(border).onChanged!(0);
+    await tester.pump();
+    expect(find.text('Off'), findsOneWidget);
     await tester.ensureVisible(find.text('Preview cutout now'));
     await tester.tap(find.text('Preview cutout now'));
     await tester.pump();
@@ -456,7 +463,7 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    expect(calls, ['person']);
+    expect(calls, ['person 0']);
     expect(find.text('Restore original'), findsOneWidget);
 
     await tester.tap(find.text('Use image'));
