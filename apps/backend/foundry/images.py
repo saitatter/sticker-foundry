@@ -114,7 +114,7 @@ def background_cutout(content: bytes, options: MediaOptions) -> bytes:
         photo = shrink_photo(content, PERSON_INPUT_SIDE)
         try:
             cutout = run_remover(settings.person_cutout_command, photo)
-            if (sticker := finish_sticker(cutout)) is not None:
+            if (sticker := finish_sticker(cutout, options.personBorderWidth)) is not None:
                 return sticker
         except (OSError, subprocess.SubprocessError, HTTPException) as error:
             log.warning("Person cutout failed; using general removal: %s", type(error).__name__)

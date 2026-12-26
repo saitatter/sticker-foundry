@@ -111,6 +111,7 @@ class _ImageEditorState extends State<ImageEditor>
     EditorTool.restore,
   ].contains(tool);
   String background = 'none';
+  int personBorderWidth = 10;
   double fps = 15, quality = 82;
   double get threshold => doc.threshold;
   set threshold(double v) => doc.threshold = v;
@@ -146,6 +147,7 @@ class _ImageEditorState extends State<ImageEditor>
     if (initial != null) {
       doc = initial.document.copy();
       background = initial.background;
+      personBorderWidth = initial.personBorderWidth;
       fps = initial.fps;
       quality = initial.quality;
       optimize = initial.optimize;
@@ -275,6 +277,7 @@ class _ImageEditorState extends State<ImageEditor>
   EditorRecipe get recipe => EditorRecipe(
     document: doc.copy(),
     background: background,
+    personBorderWidth: personBorderWidth,
     emojis: emoji.text,
     accessibilityText: alt.text,
     trimStart: trim.start,

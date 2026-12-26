@@ -115,6 +115,7 @@ class MediaOptions(Input):
     emojis: list[str] | None = Field(default=None, max_length=3)
     accessibilityText: str | None = Field(default=None, max_length=125)
     backgroundRemovalMode: Literal["none", "threshold", "ai", "person"] = "ai"
+    personBorderWidth: int = Field(default=10, ge=0, le=32)
     backgroundRemovalThreshold: int = Field(default=238, ge=180, le=255)
     backgroundRemovalFeather: int = Field(default=14, ge=0, le=48)
     backgroundRemovalCleanupSpeckles: bool = True

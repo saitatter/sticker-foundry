@@ -36,11 +36,32 @@ def check_sticker(content: bytes) -> None:
 
 
 def test_finish_adds_a_white_border_around_the_cropped_subject():
-    check_sticker(finish_sticker(cutout()))
+    check_sticker(finish_sticker(cutout(), 10))
+
+
+def test_finish_border_width_is_measured_in_sticker_pixels():
+    photo = Image.new("RGBA", (1000, 1500))
+    ImageDraw.Draw(photo).rectangle((100, 100, 899, 1399), fill=(30, 70, 150, 255))
+    for width in (6, 24):
+        sticker = Image.open(io.BytesIO(finish_sticker(png(photo), width))).convert("RGBA")
+        middle = sticker.height // 2
+        outline = sum(
+            1
+            for x in range(sticker.width // 2)
+            if sticker.getpixel((x, middle))[3] > 127 and min(sticker.getpixel((x, middle))[:3]) > 240
+        )
+        assert abs(outline * 512 / max(sticker.size) - width) <= 3
+
+
+def test_finish_without_a_border_keeps_only_the_subject():
+    sticker = Image.open(io.BytesIO(finish_sticker(cutout(), 0))).convert("RGBA")
+    assert 98 <= sticker.width <= 104 and 198 <= sticker.height <= 204
+    assert sticker.getpixel((sticker.width // 2, sticker.height // 2)) == (30, 70, 150, 255)
+    assert sticker.getpixel((2, sticker.height // 2))[:3] == (30, 70, 150)
 
 
 def test_finish_rejects_an_almost_empty_cutout():
-    assert finish_sticker(png(Image.new("RGBA", (200, 200)))) is None
+    assert finish_sticker(png(Image.new("RGBA", (200, 200))), 10) is None
 
 
 def test_person_mode_runs_its_own_command_and_finishes_the_sticker(client, monkeypatch):

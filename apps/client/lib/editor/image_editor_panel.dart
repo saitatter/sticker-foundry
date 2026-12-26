@@ -61,6 +61,7 @@ extension _EditorPanel on _ImageEditorState {
                 selectedText = -1;
                 selectedDecoration = -1;
                 background = 'none';
+                personBorderWidth = 10;
                 fps = 15;
                 quality = 82;
                 optimize = false;
@@ -512,9 +513,31 @@ extension _EditorPanel on _ImageEditorState {
           cutoutApplied
               ? 'Preview applied. Refine edges with Erase or Restore, or restore the original photo.'
               : background == 'person'
-              ? 'Your server cuts out the person with an AI model and adds a white sticker border. Preview now to refine edges before saving.'
+              ? 'Your server cuts out the person with an AI model. Set the white border, then preview to refine edges before saving.'
               : 'Background removal runs on your server. Preview now to refine edges, or let it run when you save.',
         ),
+        if (background == 'person' && !widget.tray)
+          Row(
+            children: [
+              const SizedBox(width: 80, child: Text('Border')),
+              Expanded(
+                child: Slider(
+                  value: personBorderWidth.toDouble(),
+                  max: 32,
+                  divisions: 32,
+                  semanticFormatterCallback: (v) => '${v.round()} pixels',
+                  onChanged: (v) =>
+                      rebuild(() => personBorderWidth = v.round()),
+                ),
+              ),
+              SizedBox(
+                width: 48,
+                child: Text(
+                  personBorderWidth == 0 ? 'Off' : '$personBorderWidth px',
+                ),
+              ),
+            ],
+          ),
         if (widget.previewCutout != null && !widget.animated && !widget.tray)
           Wrap(
             spacing: 8,
