@@ -53,6 +53,7 @@ class _PackScreenState extends State<PackScreen> {
   final keyboardFocus = FocusNode(debugLabel: 'Pack shortcuts');
   @override
   void dispose() {
+    s.removeListener(followConnection);
     keyboardFocus.dispose();
     super.dispose();
   }
@@ -75,7 +76,18 @@ class _PackScreenState extends State<PackScreen> {
   void initState() {
     super.initState();
     readSection();
+    wasOffline = s.offline;
+    s.addListener(followConnection);
     load();
+  }
+
+  late bool wasOffline;
+
+  /// Replaces the downloaded copy once the server can be reached again.
+  void followConnection() {
+    final back = wasOffline && !s.offline;
+    wasOffline = s.offline;
+    if (back && !widget.public) load();
   }
 
   Future<void> load() async {

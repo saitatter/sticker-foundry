@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
@@ -18,10 +19,14 @@ mixin OfflinePacks on StoreState {
   final Map<String, Future<Uint8List?>> covers = {};
 
   Future<Json> pack(String id) async {
-    if (offline && cached.containsKey(id)) return cached[id]!;
+    if (offline && cached.containsKey(id)) {
+      // The download opens at once; screens reload if the server answers.
+      unawaited(reconnect());
+      return cached[id]!;
+    }
     try {
       final value = object(await api.request('packs/$id'));
-      offline = false;
+      unawaited(reconnect());
       return value;
     } on ApiError catch (e) {
       if (e.status == 403 || e.status == 404) await removeCachedPack(id);
@@ -29,6 +34,7 @@ mixin OfflinePacks on StoreState {
     } catch (_) {
       if (cached.containsKey(id)) {
         offline = true;
+        changed();
         return cached[id]!;
       }
       rethrow;

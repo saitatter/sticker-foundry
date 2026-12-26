@@ -203,9 +203,13 @@ Future<Json?> formDialog(
 Widget messages(FoundryStore s) => Column(
   children: [
     if (s.offline)
-      const ListTile(
-        leading: Icon(Icons.cloud_off),
-        title: Text('Offline · downloaded packs'),
+      ListTile(
+        leading: const Icon(Icons.cloud_off),
+        title: const Text('Offline · downloaded packs'),
+        trailing: TextButton(
+          onPressed: s.busy ? null : () => s.run(s.reconnect),
+          child: const Text('Retry'),
+        ),
       ),
     if (s.error != null || s.notice != null)
       MaterialBanner(

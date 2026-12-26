@@ -265,6 +265,24 @@ class FoundryStore extends StoreState
     notifyListeners();
   }
 
+  Future<void>? _reconnecting;
+
+  @override
+  Future<void> reconnect() {
+    if (!offline || user == null) return Future.value();
+    return _reconnecting ??= _reconnect().whenComplete(
+      () => _reconnecting = null,
+    );
+  }
+
+  Future<void> _reconnect() async {
+    try {
+      await refresh(timeout: const Duration(seconds: 5));
+    } on ApiError catch (e) {
+      if (e.status == 401) await signOut();
+    } catch (_) {}
+  }
+
   static const discoverPageSize = 60;
   bool morePublicPacks = false;
   int _discovery = 0;

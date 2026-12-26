@@ -19,4 +19,7 @@ abstract class StoreState extends ChangeNotifier {
 
   /// Reloads the packs and teams of the signed-in user.
   Future<void> refresh({Duration timeout = const Duration(seconds: 90)});
+
+  /// Leaves offline mode if the server answers again.
+  Future<void> reconnect();
 }

@@ -52,7 +52,7 @@ void main() {
         );
   });
   test(
-    'known offline packs open from cache without a network request',
+    'known offline packs open from cache without waiting for the server',
     () async {
       final store = TestStore()..offline = true;
       store.cached['pack'] = {'id': 'pack', 'name': 'Downloaded pack'};
