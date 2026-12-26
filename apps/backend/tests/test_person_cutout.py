@@ -73,7 +73,8 @@ def test_person_mode_runs_its_own_command_and_finishes_the_sticker(client, monke
         Path(args[-1]).write_bytes(cutout())
 
     monkeypatch.setattr(subprocess, "run", provider)
-    check_sticker(background_cutout(image_bytes(), MediaOptions(backgroundRemovalMode="person")))
+    options = MediaOptions(backgroundRemovalMode="person", personBorderWidth=10)
+    check_sticker(background_cutout(image_bytes(), options))
     assert calls == ["segment"]
 
 
