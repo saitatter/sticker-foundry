@@ -111,7 +111,7 @@ class _ImageEditorState extends State<ImageEditor>
     EditorTool.restore,
   ].contains(tool);
   String background = 'none';
-  int personBorderWidth = 10;
+  int personBorderWidth = 0;
   double fps = 15, quality = 82;
   double get threshold => doc.threshold;
   set threshold(double v) => doc.threshold = v;

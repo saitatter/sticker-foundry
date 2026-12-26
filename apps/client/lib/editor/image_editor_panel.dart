@@ -61,7 +61,7 @@ extension _EditorPanel on _ImageEditorState {
                 selectedText = -1;
                 selectedDecoration = -1;
                 background = 'none';
-                personBorderWidth = 10;
+                personBorderWidth = 0;
                 fps = 15;
                 quality = 82;
                 optimize = false;

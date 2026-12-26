@@ -209,7 +209,7 @@ class EditorRecipe {
   EditorRecipe({
     required this.document,
     this.background = 'none',
-    this.personBorderWidth = 10,
+    this.personBorderWidth = 0,
     this.emojis = '',
     this.accessibilityText = '',
     this.trimStart = 0,

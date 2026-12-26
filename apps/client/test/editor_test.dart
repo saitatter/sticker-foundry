@@ -444,10 +444,10 @@ void main() {
     await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
     final border = find.byWidgetPredicate((w) => w is Slider && w.max == 32);
-    expect(find.text('10 px'), findsOneWidget);
-    tester.widget<Slider>(border).onChanged!(0);
-    await tester.pump();
     expect(find.text('Off'), findsOneWidget);
+    tester.widget<Slider>(border).onChanged!(8);
+    await tester.pump();
+    expect(find.text('8 px'), findsOneWidget);
     await tester.ensureVisible(find.text('Preview cutout now'));
     await tester.tap(find.text('Preview cutout now'));
     await tester.pump();
@@ -463,7 +463,7 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    expect(calls, ['person 0']);
+    expect(calls, ['person 8']);
     expect(find.text('Restore original'), findsOneWidget);
 
     await tester.tap(find.text('Use image'));
