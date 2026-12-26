@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -53,6 +54,29 @@ mixin ServerJobs on StoreState, OfflinePacks {
       throw StateError(current['error'] ?? 'Job ${current['status']}');
     }
     return current;
+  }
+
+  /// Finds the people in a photo, left to right, as fractions of its size.
+  Future<List<Rect>> findPeople(Uint8List bytes, String filename) async {
+    final job = await finishJob(
+      object(
+        await api.request(
+          'imports/people/jobs',
+          method: 'POST',
+          file: bytes,
+          fileName: filename,
+        ),
+      ),
+    );
+    return [
+      for (final person in objects(job['result']['people']))
+        Rect.fromLTRB(
+          (person['left'] as num).toDouble(),
+          (person['top'] as num).toDouble(),
+          (person['right'] as num).toDouble(),
+          (person['bottom'] as num).toDouble(),
+        ),
+    ];
   }
 
   /// Removes the background on the server without saving a sticker.

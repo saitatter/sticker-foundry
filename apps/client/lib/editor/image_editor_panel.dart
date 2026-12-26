@@ -62,6 +62,7 @@ extension _EditorPanel on _ImageEditorState {
                 selectedDecoration = -1;
                 background = 'none';
                 personBorderWidth = 0;
+                people = [];
                 fps = 15;
                 quality = 82;
                 optimize = false;
@@ -537,6 +538,26 @@ extension _EditorPanel on _ImageEditorState {
                 ),
               ),
             ],
+          ),
+        if (background == 'person' && !widget.tray && widget.findPeople != null)
+          OutlinedButton.icon(
+            onPressed: findingPeople || cutoutRunning || exporting
+                ? null
+                : choosePeople,
+            icon: findingPeople
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.groups_outlined),
+            label: Text(
+              findingPeople
+                  ? 'Looking for people...'
+                  : chosenPeople.isEmpty
+                  ? 'Choose people'
+                  : 'Keeping ${chosenPeople.length} of $peopleFound people',
+            ),
           ),
         if (widget.previewCutout != null && !widget.animated && !widget.tray)
           Wrap(

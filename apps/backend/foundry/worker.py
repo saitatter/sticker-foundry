@@ -124,6 +124,19 @@ def process_job(self, job_id):
                     db, payload["outputKey"], background_cutout(storage.read(payload["inputKey"]), options)
                 )
                 after_commit(db, lambda: storage.delete(payload["inputKey"]))
+            elif kind == "people":
+                from .images import find_people
+                from .storage import get_storage
+
+                storage = get_storage()
+                boxes, _ = find_people(storage.read(payload["inputKey"]))
+                result = {
+                    "people": [
+                        {"left": left, "top": top, "right": right, "bottom": bottom}
+                        for left, top, right, bottom in boxes.tolist()
+                    ]
+                }
+                after_commit(db, lambda: storage.delete(payload["inputKey"]))
             elif kind == "export":
                 from .access import Access
                 from .exports import build_archive

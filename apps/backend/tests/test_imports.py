@@ -7,6 +7,7 @@ import subprocess
 import zipfile
 from datetime import timedelta
 
+import numpy as np
 import pytest
 from foundry.config import get_settings
 from foundry.db import transaction
@@ -340,3 +341,24 @@ def test_wastickers_text_is_cleaned_before_it_is_stored(client, owner):
     assert response.status_code == 201, response.text
     assert response.json()["name"] == "My Pack"
     assert response.json()["stickers"][0]["emojis"] == ["\U0001f389"]
+
+
+def test_people_detection_returns_boxes_from_the_media_queue(client, owner, monkeypatch):
+    _, headers = owner
+    url = "/api/imports/people/jobs"
+    photo = {"file": ("a.png", image_bytes(), "image/png")}
+    assert client.post(url, headers=headers, files=photo).status_code == 400
+
+    get_settings().person_detect_command = "detect {input} {output}"
+
+    def provider(args, **kwargs):
+        with open(args[-1], "wb") as output:
+            np.savez(output, boxes=[[0.0, 0.25, 0.5, 1.0]], masks=np.zeros((1, 4, 4), bool))
+
+    monkeypatch.setattr(subprocess, "run", provider)
+    assert client.post(url, files=photo).status_code == 401
+    response = client.post(url, headers=headers, files=photo)
+    assert response.status_code == 202, response.text
+    job = response.json()
+    assert job["status"] == "COMPLETED", job
+    assert job["result"] == {"people": [{"left": 0.0, "top": 0.25, "right": 0.5, "bottom": 1.0}]}

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'editor_document.dart';
 import 'editor_painter.dart';
 import 'editor_renderer.dart';
+import 'people_picker.dart';
 import '../core/api.dart' show Json, userMessage;
 import '../ui/common.dart' show isTextEditingFocused;
 export 'editor_document.dart';
@@ -17,6 +18,11 @@ typedef CutoutPreviewer = Future<Uint8List> Function(
   Uint8List bytes,
   String name,
   Json options,
+);
+
+typedef PeopleFinder = Future<List<Rect>> Function(
+  Uint8List bytes,
+  String name,
 );
 
 enum EditorTool {
@@ -45,6 +51,7 @@ Future<EditedMedia?> editMedia(
   bool textOnly = false,
   EditorRecipe? initial,
   CutoutPreviewer? previewCutout,
+  PeopleFinder? findPeople,
 }) => Navigator.of(context).push<EditedMedia>(
   MaterialPageRoute(
     fullscreenDialog: true,
@@ -57,6 +64,7 @@ Future<EditedMedia?> editMedia(
       textOnly: textOnly,
       initial: initial,
       previewCutout: previewCutout,
+      findPeople: findPeople,
     ),
   ),
 );
@@ -67,6 +75,7 @@ class ImageEditor extends StatefulWidget {
   final bool animated, tray, allowBatch, textOnly;
   final EditorRecipe? initial;
   final CutoutPreviewer? previewCutout;
+  final PeopleFinder? findPeople;
   const ImageEditor({
     super.key,
     required this.bytes,
@@ -77,6 +86,7 @@ class ImageEditor extends StatefulWidget {
     this.textOnly = false,
     this.initial,
     this.previewCutout,
+    this.findPeople,
   });
   @override
   State<ImageEditor> createState() => _ImageEditorState();
@@ -112,6 +122,13 @@ class _ImageEditorState extends State<ImageEditor>
   ].contains(tool);
   String background = 'none';
   int personBorderWidth = 0;
+  List<int> people = [];
+  int peopleFound = 0;
+  // The framing of the photo the people were chosen on.
+  Object? peopleFraming;
+  List<int> get chosenPeople =>
+      peopleFraming == doc.framing ? people : const [];
+  bool findingPeople = false;
   double fps = 15, quality = 82;
   double get threshold => doc.threshold;
   set threshold(double v) => doc.threshold = v;
@@ -148,6 +165,8 @@ class _ImageEditorState extends State<ImageEditor>
       doc = initial.document.copy();
       background = initial.background;
       personBorderWidth = initial.personBorderWidth;
+      people = List.of(initial.people);
+      peopleFraming = doc.framing;
       fps = initial.fps;
       quality = initial.quality;
       optimize = initial.optimize;
@@ -278,6 +297,7 @@ class _ImageEditorState extends State<ImageEditor>
     document: doc.copy(),
     background: background,
     personBorderWidth: personBorderWidth,
+    people: List.of(chosenPeople),
     emojis: emoji.text,
     accessibilityText: alt.text,
     trimStart: trim.start,
@@ -385,6 +405,61 @@ class _ImageEditorState extends State<ImageEditor>
       }
       tool = EditorTool.text;
     });
+  }
+
+  Future<void> choosePeople() async {
+    final finder = widget.findPeople;
+    if (finder == null || findingPeople || cutoutRunning || exporting) return;
+    setState(() {
+      findingPeople = true;
+      failure = null;
+    });
+    try {
+      // Look at the same picture the server will cut out, edits included.
+      final framing = doc.framing;
+      final photo = await renderEditedMedia(activeBytes, widget.name, recipe);
+      final found = await finder(photo.bytes, photo.name);
+      final codec = await editorCodec(photo.bytes, maxSide: 1024);
+      final shown = (await codec.getNextFrame()).image;
+      final aspectRatio = shown.width / shown.height;
+      shown.dispose();
+      codec.dispose();
+      if (!mounted) return;
+      if (found.length < 2) {
+        setState(() => people = []);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              found.isEmpty
+                  ? 'No people were found in this photo.'
+                  : 'Only one person was found in this photo.',
+            ),
+          ),
+        );
+        return;
+      }
+      setState(() => findingPeople = false);
+      final chosen = await showDialog<List<int>>(
+        context: context,
+        builder: (_) => PeoplePicker(
+          photo: photo.bytes,
+          aspectRatio: aspectRatio,
+          people: found,
+          chosen: chosenPeople.where((i) => i < found.length).toList(),
+        ),
+      );
+      if (mounted && chosen != null) {
+        setState(() {
+          people = chosen;
+          peopleFound = found.length;
+          peopleFraming = framing;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => failure = userMessage(e));
+    } finally {
+      if (mounted) setState(() => findingPeople = false);
+    }
   }
 
   Future<void> runCutoutPreview() async {
