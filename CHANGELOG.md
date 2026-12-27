@@ -13,6 +13,7 @@ Update the Android app from inside the app, customize automatic people cutouts, 
 ### Fixes
 
 - **Back online without a restart:** editing returns once the server answers again, when you reopen a pack or return to the app, or with the new Retry button on the offline notice.
+- **Easier text and emoji editing:** text and decorations now react as soon as your fingers move, including when you only rotate them, and no longer jump under your finger when you grab them.
 
 ### CI & Build
 

@@ -585,4 +585,77 @@ void main() {
       expect(output.options['animatedTrimEnd'], .5);
     },
   );
+
+  testWidgets('text follows the fingers without jumping or a dead zone', (
+    tester,
+  ) async {
+    final bytes = Uint8List.fromList(
+      img.encodePng(img.Image(width: 32, height: 32, numChannels: 4)),
+    );
+    final document = EditDocument()
+      ..texts.add(TextLayer('Hi', const Offset(.5, .5), .125));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => editMedia(
+              context,
+              bytes,
+              'photo.png',
+              initial: EditorRecipe(document: document),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (
+      var i = 0;
+      i < 40 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Text'));
+    await tester.pumpAndSettle();
+
+    final canvas = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is ViewportPainter,
+    );
+    TextLayer layer() =>
+        (tester.widget<CustomPaint>(canvas).painter! as ViewportPainter)
+            .doc
+            .texts
+            .single;
+    final center = tester.getCenter(canvas);
+
+    // Grab the text a little below its middle and drag sideways.
+    final drag = await tester.startGesture(center + const Offset(0, 20));
+    await drag.moveBy(const Offset(10, 0));
+    await drag.moveBy(const Offset(30, 0));
+    await tester.pump();
+    expect(layer().position.dx, greaterThan(.5));
+    expect(layer().position.dy, closeTo(.5, .001));
+    await drag.up();
+    await tester.pump(const Duration(seconds: 1));
+
+    // A slight turn around one finger, without pinching, rotates it.
+    final left = await tester.startGesture(center - const Offset(60, 0));
+    final right = await tester.startGesture(center + const Offset(60, 0));
+    for (var i = 0; i < 4; i++) {
+      await right.moveBy(const Offset(0, 2));
+    }
+    await tester.pump();
+    expect(layer().rotation, isNot(0));
+    await left.up();
+    await right.up();
+    await tester.pumpAndSettle();
+  });
 }
