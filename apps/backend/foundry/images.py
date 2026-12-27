@@ -266,6 +266,10 @@ def sample_animation(delays: list[int], options: MediaOptions) -> list[tuple[int
         else:
             samples.append((index, duration))
         i += 1
+    # The trim rarely ends on a frame step, so give a leftover sliver to the frame before it.
+    if len(samples) > 1 and samples[-1][1] < 8:
+        _, sliver = samples.pop()
+        samples[-1] = (samples[-1][0], samples[-1][1] + sliver)
     if len(samples) < 2 or any(duration < 8 for _, duration in samples):
         fail(400, "Animated edit must keep at least two frames of at least 8ms")
     return samples
