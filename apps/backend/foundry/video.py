@@ -89,7 +89,7 @@ def video_to_animated_webp(
     filename: str = "clip.mp4",
     start: float = 0.0,
     duration: float = MAX_VIDEO_DURATION,
-    fps: int = 15,
+    fps: int = 30,
 ) -> bytes:
     if start < 0 or duration < 0.2 or duration > MAX_VIDEO_DURATION or not 1 <= fps <= 30:
         fail(400, "Choose a video trim of 0.2 to 10 seconds at 1 to 30 FPS")

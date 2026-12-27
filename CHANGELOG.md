@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Update the Android app from inside the app, customize automatic people cutouts, and return from offline mode automatically. Moving from 2.1.0 or earlier to this version needs one last manual step: uninstall the old app, install the new one and sign in again. Your packs stay on the server; offline downloads have to be fetched again.
+Update the Android app from inside the app, customize automatic people cutouts, and enjoy smoother video stickers and editor controls. Moving from 2.1.0 or earlier to this version needs one last manual step: uninstall the old app, install the new one and sign in again. Your packs stay on the server; offline downloads have to be fetched again.
 
 ### Features
 
@@ -14,6 +14,7 @@ Update the Android app from inside the app, customize automatic people cutouts, 
 
 - **Back online without a restart:** editing returns once the server answers again, when you reopen a pack or return to the app, or with the new Retry button on the offline notice.
 - **Easier text and emoji editing:** text and decorations now react as soon as your fingers move, including when you only rotate them, and no longer jump under your finger when you grab them.
+- **Smoother video stickers:** videos are now converted at 30 frames a second, and clips trimmed to 2.5 seconds or less keep them all. Longer clips stay at 15 to fit the WhatsApp size limit.
 
 ### CI & Build
 

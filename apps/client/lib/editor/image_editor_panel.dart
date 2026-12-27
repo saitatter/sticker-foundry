@@ -63,7 +63,7 @@ extension _EditorPanel on _ImageEditorState {
                 background = 'none';
                 personBorderWidth = 0;
                 people = [];
-                fps = 15;
+                chosenFps = null;
                 quality = 82;
                 optimize = false;
                 compressAnimation = true;
@@ -637,7 +637,7 @@ extension _EditorPanel on _ImageEditorState {
             }
           },
         ),
-        slider('FPS', fps, 1, 30, (v) => fps = v),
+        slider('FPS', fps, 1, 30, (v) => chosenFps = v),
         CheckboxListTile(
           dense: true,
           title: const Text('Compress animation'),

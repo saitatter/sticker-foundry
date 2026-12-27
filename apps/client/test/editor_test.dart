@@ -658,4 +658,48 @@ void main() {
     await right.up();
     await tester.pumpAndSettle();
   });
+
+  for (final (length, fps) in const [(2000, 30), (4000, 15)]) {
+    testWidgets('a $length ms clip starts at $fps FPS', (tester) async {
+      final animation = img.Image(width: 12, height: 12, numChannels: 4)
+        ..frameDuration = length ~/ 2;
+      animation.addFrame().frameDuration = length ~/ 2;
+      final bytes = Uint8List.fromList(img.encodeGif(animation));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  editMedia(context, bytes, 'clip.gif', animated: true),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      for (
+        var i = 0;
+        i < 40 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip('Animation'));
+      await tester.tap(find.byTooltip('Animation'));
+      await tester.pumpAndSettle();
+      final slider = tester.widget<Slider>(
+        find.descendant(
+          of: find.widgetWithText(Row, 'FPS'),
+          matching: find.byType(Slider),
+        ),
+      );
+      expect(slider.value, fps);
+    });
+  }
 }
