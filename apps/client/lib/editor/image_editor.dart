@@ -132,7 +132,7 @@ class _ImageEditorState extends State<ImageEditor>
   bool findingPeople = false;
   // Short clips fit WhatsApp's size limit at 30 frames a second.
   double? chosenFps;
-  double get fps => chosenFps ?? (trim.end - trim.start <= 2.5 ? 30 : 15);
+  double get fps => chosenFps ?? (trim.end - trim.start < 2.6 ? 30 : 15);
   double quality = 82;
   double get threshold => doc.threshold;
   set threshold(double v) => doc.threshold = v;
