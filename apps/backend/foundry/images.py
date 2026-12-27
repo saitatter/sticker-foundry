@@ -275,6 +275,19 @@ def sample_animation(delays: list[int], options: MediaOptions) -> list[tuple[int
     return samples
 
 
+def softened_fit(encode, frames: list, quality: int, limit: int) -> bytes | None:
+    """Keep every frame of a busy animation and give up sharpness instead."""
+    for side in (384, 256):
+        soft = [
+            frame.resize((side, side), Image.Resampling.LANCZOS).resize(frame.size, Image.Resampling.BICUBIC)
+            for frame in frames
+        ]
+        result = encode(quality, soft)
+        if len(result) <= limit:
+            return result
+    return None
+
+
 def process_image(
     content: bytes, *, animated=False, tray=False, auto_tray=False, options=None
 ) -> ProcessedImage:
@@ -306,22 +319,24 @@ def process_image(
         limit = 50 * 1024 if tray else (500 if animated else 100) * 1024
         preferred = options.animatedQuality if animated else options.staticQuality
 
-        def encode(quality):
+        def encode(quality, shown=frames):
             output = io.BytesIO()
-            frames[0].save(
+            shown[0].save(
                 output,
                 format="WEBP",
                 quality=quality,
                 # The highest effort is up to 30 times slower and saves almost no space.
                 method=4,
                 save_all=animated and not tray,
-                append_images=frames[1:] if animated and not tray else [],
+                append_images=shown[1:] if animated and not tray else [],
                 duration=delays,
                 loop=0,
             )
             return output.getvalue()
 
         result = best_fit(encode, qualities(preferred), limit)
+        if result is None and animated and not tray:
+            result = softened_fit(encode, frames, qualities(preferred)[-1], limit)
         if result is None:
             fail(
                 400,
