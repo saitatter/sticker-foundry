@@ -130,7 +130,10 @@ class _ImageEditorState extends State<ImageEditor>
   List<int> get chosenPeople =>
       peopleFraming == doc.framing ? people : const [];
   bool findingPeople = false;
-  double fps = 15, quality = 82;
+  // Short clips fit WhatsApp's size limit at 30 frames a second.
+  double? chosenFps;
+  double get fps => chosenFps ?? (trim.end - trim.start <= 2.5 ? 30 : 15);
+  double quality = 82;
   double get threshold => doc.threshold;
   set threshold(double v) => doc.threshold = v;
   double get feather => doc.feather;
@@ -168,7 +171,7 @@ class _ImageEditorState extends State<ImageEditor>
       personBorderWidth = initial.personBorderWidth;
       people = List.of(initial.people);
       peopleFraming = doc.framing;
-      fps = initial.fps;
+      chosenFps = initial.fps;
       quality = initial.quality;
       optimize = initial.optimize;
       compressAnimation = initial.animatedCompress;

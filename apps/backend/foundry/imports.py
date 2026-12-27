@@ -108,7 +108,7 @@ def convert_video(
     file: UploadFile = File(...),
     start: float = Form(0.0),
     duration: float = Form(MAX_VIDEO_DURATION),
-    fps: int = Form(15),
+    fps: int = Form(30),
     user: User = Depends(current_user),
 ):
     content = validate_video_upload(file)
