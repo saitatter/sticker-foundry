@@ -184,6 +184,8 @@ Future<StickerSource?> showStickerSource(
                                   ? 'Use an animated pack for video clips'
                                   : 'Not available on this device',
                             )
+                          : animatedOnly
+                          ? const Text('Up to 10 seconds, 2–3 look best')
                           : null,
                       onTap: enabled
                           ? () => Navigator.pop(context, option.$1)
