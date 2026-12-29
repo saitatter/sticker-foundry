@@ -1,6 +1,20 @@
 part of 'image_editor.dart';
 
 extension _EditorPanel on _ImageEditorState {
+  // The edited end of the trim wins; the other one moves to keep 0.1-10 seconds.
+  void trimTo({double? start, double? end}) {
+    var from = trim.start, to = trim.end;
+    if (start != null) {
+      from = start.clamp(0.0, math.max(0.0, duration - .1));
+      to = math.max(from + .1, math.min(to, from + 10));
+    } else {
+      to = end!.clamp(math.min(.1, duration), duration);
+      from = math.max(0.0, math.min(to - .1, math.max(from, to - 10)));
+    }
+    rebuild(() => trim = RangeValues(from, math.min(to, duration)));
+    seek(from);
+  }
+
   Widget slider(
     String title,
     double value,
@@ -623,9 +637,32 @@ extension _EditorPanel on _ImageEditorState {
         Text(
           '${frames.length} frames · ${duration.toStringAsFixed(2)} seconds',
         ),
-        Text(
-          'Trim ${trim.start.toStringAsFixed(1)}–${trim.end.toStringAsFixed(1)} seconds',
+        Row(
+          children: [
+            Expanded(
+              child: SecondsField(
+                label: 'Start (seconds)',
+                value: trim.start,
+                canApply: (v) =>
+                    v >= 0 && trim.end - v >= .1 && trim.end - v <= 10,
+                onChanged: (v) => trimTo(start: v),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SecondsField(
+                label: 'End (seconds)',
+                value: trim.end,
+                canApply: (v) =>
+                    v <= duration &&
+                    v - trim.start >= .1 &&
+                    v - trim.start <= 10,
+                onChanged: (v) => trimTo(end: v),
+              ),
+            ),
+          ],
         ),
+        Text('Length ${(trim.end - trim.start).toStringAsFixed(2)} seconds'),
         RangeSlider(
           values: trim,
           min: 0,
@@ -672,5 +709,74 @@ extension _EditorPanel on _ImageEditorState {
         ),
       ],
     ],
+  );
+}
+
+class SecondsField extends StatefulWidget {
+  final String label;
+  final double value;
+  final bool Function(double) canApply;
+  final ValueChanged<double> onChanged;
+  const SecondsField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.canApply,
+    required this.onChanged,
+  });
+  @override
+  State<SecondsField> createState() => _SecondsFieldState();
+}
+
+class _SecondsFieldState extends State<SecondsField> {
+  late final controller = TextEditingController(text: text);
+  final focus = FocusNode();
+  String get text => widget.value.toStringAsFixed(2);
+  double? get typed =>
+      double.tryParse(controller.text.trim().replaceAll(',', '.'));
+
+  @override
+  void initState() {
+    super.initState();
+    focus.addListener(() {
+      if (!focus.hasFocus) finish();
+    });
+  }
+
+  @override
+  void didUpdateWidget(SecondsField old) {
+    super.didUpdateWidget(old);
+    // Leave what is being typed alone.
+    if (!focus.hasFocus) controller.text = text;
+  }
+
+  void finish() {
+    final value = typed;
+    if (value != null && value != double.parse(text)) widget.onChanged(value);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) controller.text = text;
+    });
+  }
+
+  @override
+  void dispose() {
+    focus.dispose();
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    focusNode: focus,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    textInputAction: TextInputAction.done,
+    decoration: InputDecoration(labelText: widget.label),
+    onChanged: (_) {
+      final value = typed;
+      if (value != null && widget.canApply(value)) widget.onChanged(value);
+    },
+    onSubmitted: (_) => focus.unfocus(),
+    onTapOutside: (_) => focus.unfocus(),
   );
 }
