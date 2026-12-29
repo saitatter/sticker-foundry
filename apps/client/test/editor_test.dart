@@ -746,4 +746,66 @@ void main() {
 
     expect(find.text('20.0'), findsOneWidget);
   });
+
+  testWidgets('trim accepts exact seconds typed in the fields', (tester) async {
+    final animation = img.Image(width: 8, height: 8, numChannels: 4)
+      ..frameDuration = 1000;
+    for (var i = 0; i < 3; i++) {
+      animation.addFrame().frameDuration = 1000;
+    }
+    final bytes = Uint8List.fromList(img.encodeGif(animation));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                editMedia(context, bytes, 'clip.gif', animated: true),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (
+      var i = 0;
+      i < 40 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Animation'));
+    await tester.tap(find.byTooltip('Animation'));
+    await tester.pumpAndSettle();
+
+    final start = find.widgetWithText(TextField, 'Start (seconds)');
+    final end = find.widgetWithText(TextField, 'End (seconds)');
+    String shown(Finder field) =>
+        tester.widget<TextField>(field).controller!.text;
+    Future<void> enter(Finder field, String value) async {
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    await enter(end, '2,5');
+    expect(shown(end), '2.50');
+    expect(find.text('Length 2.50 seconds'), findsOneWidget);
+
+    await enter(start, '3');
+    expect(shown(start), '3.00');
+    expect(shown(end), '3.10');
+
+    await enter(end, '99');
+    expect(shown(end), '4.00');
+
+    await enter(start, 'abc');
+    expect(shown(start), '3.00');
+  });
 }
