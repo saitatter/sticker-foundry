@@ -131,8 +131,9 @@ class _ImageEditorState extends State<ImageEditor>
       peopleFraming == doc.framing ? people : const [];
   bool findingPeople = false;
   // Short clips fit WhatsApp's size limit at 30 frames a second.
-  double? chosenFps;
-  double get fps => chosenFps ?? (trim.end - trim.start < 2.6 ? 30 : 15);
+  double? chosenFps, savedFps;
+  double get fps =>
+      chosenFps ?? savedFps ?? (trim.end - trim.start < 2.6 ? 30 : 15);
   double quality = 82;
   double get threshold => doc.threshold;
   set threshold(double v) => doc.threshold = v;
@@ -216,6 +217,9 @@ class _ImageEditorState extends State<ImageEditor>
       duration = widget.animated ? timing.seconds : 1;
       frames.addAll(loaded);
       loaded.clear();
+      if (widget.animated && widget.initial != null && chosenFps == null) {
+        savedFps = (frames.length / duration).clamp(1, 30).roundToDouble();
+      }
       if (!widget.animated && frames.isNotEmpty) {
         originalFrame = frames.first.clone();
       }

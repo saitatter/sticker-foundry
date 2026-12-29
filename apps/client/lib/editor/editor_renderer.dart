@@ -205,7 +205,7 @@ Future<EditedMedia> renderEditedMedia(
             .clamp(0.0, math.max(0.0, timing.seconds - .1))
             .toDouble();
     final end = recipe.trimEnd.clamp(start + .01, timing.seconds);
-    final samples = timing.sample(start, end, recipe.fps.round());
+    final samples = timing.sample(start, end, (recipe.fps ?? 15).round());
     final encoder = image.GifEncoder();
     ui.Image? current;
     var currentIndex = -1;

@@ -14,7 +14,7 @@ Update the Android app from inside the app, customize automatic people cutouts, 
 
 - **Back online without a restart:** editing returns once the server answers again, when you reopen a pack or return to the app, or with the new Retry button on the offline notice.
 - **Easier text and emoji editing:** text and decorations now react as soon as your fingers move, including when you only rotate them, and no longer jump under your finger when you grab them.
-- **Smoother video stickers:** videos are now converted at 30 frames a second, and clips trimmed to about 2.5 seconds keep them all. Longer clips stay at 15 to fit the WhatsApp size limit.
+- **Smoother video stickers:** videos are now converted at 30 frames a second, and clips trimmed to about 2.5 seconds keep them all. Longer clips stay at 15 to fit the WhatsApp size limit. Editing a saved video sticker again keeps its frame rate.
 - **Trimmed animations save:** trimming an animated sticker no longer fails with a "frames of at least 8ms" error.
 - **Busy clips no longer fail:** when a video is too detailed for the WhatsApp size limit, the sticker loses a little sharpness instead of showing an error.
 - **Visible video length:** choosing or recording a video now says that clips can be up to 10 seconds.

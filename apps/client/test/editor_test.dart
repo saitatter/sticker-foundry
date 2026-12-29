@@ -702,4 +702,48 @@ void main() {
       expect(slider.value, fps);
     });
   }
+
+  testWidgets('a reopened animation keeps its own frame rate', (tester) async {
+    final animation = img.Image(width: 8, height: 8, numChannels: 4)
+      ..frameDuration = 50;
+    for (var i = 0; i < 39; i++) {
+      animation.addFrame().frameDuration = 50;
+    }
+    final bytes = Uint8List.fromList(img.encodeGif(animation));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => editMedia(
+              context,
+              bytes,
+              'sticker.gif',
+              animated: true,
+              initial: EditorRecipe(document: EditDocument()),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (
+      var i = 0;
+      i < 40 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Animation'));
+    await tester.tap(find.byTooltip('Animation'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('20.0'), findsOneWidget);
+  });
 }
