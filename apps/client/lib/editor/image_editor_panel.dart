@@ -637,6 +637,7 @@ extension _EditorPanel on _ImageEditorState {
         Text(
           '${frames.length} frames · ${duration.toStringAsFixed(2)} seconds',
         ),
+        const SizedBox(height: 16),
         Row(
           children: [
             Expanded(
@@ -662,6 +663,7 @@ extension _EditorPanel on _ImageEditorState {
             ),
           ],
         ),
+        const SizedBox(height: 8),
         Text('Length ${(trim.end - trim.start).toStringAsFixed(2)} seconds'),
         RangeSlider(
           values: trim,
