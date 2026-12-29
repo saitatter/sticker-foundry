@@ -214,7 +214,9 @@ class EditDocument {
 class EditorRecipe {
   final EditDocument document;
   final String background, emojis, accessibilityText;
-  final double trimStart, trimEnd, fps, quality;
+  final double trimStart, trimEnd, quality;
+  // Null when a saved sticker is opened again: the editor keeps its own rate.
+  final double? fps;
   final bool optimize, animatedCompress, includeEmptyMetadata;
   // White border of a People cutout, in sticker pixels.
   final int personBorderWidth;
@@ -229,7 +231,7 @@ class EditorRecipe {
     this.accessibilityText = '',
     this.trimStart = 0,
     this.trimEnd = 10,
-    this.fps = 15,
+    this.fps,
     this.quality = 82,
     this.optimize = false,
     this.animatedCompress = true,
@@ -280,7 +282,7 @@ class EditorRecipe {
     if (animated && !tray) ...{
       'animatedTrimStart': bakedDuration == null ? trimStart : 0,
       'animatedTrimEnd': bakedDuration ?? trimEnd,
-      'animatedFrameRate': fps.round(),
+      'animatedFrameRate': (fps ?? 15).round(),
       if (animatedCompress) 'animatedQuality': quality.round(),
     },
   };
