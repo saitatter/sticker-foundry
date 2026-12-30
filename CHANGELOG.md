@@ -2,13 +2,17 @@
 
 ## Unreleased
 
-Update the Android app from inside the app and customize automatic people cutouts. Moving from 2.1.0 or earlier to this version needs one last manual step: uninstall the old app, install the new one and sign in again. Your packs stay on the server; offline downloads have to be fetched again.
+Update the Android app from inside the app, customize automatic people cutouts, and return from offline mode automatically. Moving from 2.1.0 or earlier to this version needs one last manual step: uninstall the old app, install the new one and sign in again. Your packs stay on the server; offline downloads have to be fetched again.
 
 ### Features
 
 - **Update inside the Android app:** see when a new version is out, read what changed, then download and install it without leaving the app. The app checks GitHub when it starts; turn that off or check by hand in Settings. Downloads are verified before Android asks you to confirm.
 - **Choose who to cut out:** when a photo has several people, tap Choose people and keep one, a few or all of them. The server needs the AI option and the same version.
 - **Choose the People border:** people cutouts now start without a border; add a white one of 1 to 32 sticker pixels before previewing or saving. The server needs the same version.
+
+### Fixes
+
+- **Back online without a restart:** editing returns once the server answers again, when you reopen a pack or return to the app, or with the new Retry button on the offline notice.
 
 ### CI & Build
 

@@ -116,8 +116,10 @@ class FoundryApp extends StatefulWidget {
 
 class _FoundryAppState extends State<FoundryApp> {
   late final router = createFoundryRouter(widget.store);
+  late final AppLifecycleListener lifecycle;
   @override
   void dispose() {
+    lifecycle.dispose();
     router.dispose();
     super.dispose();
   }
@@ -126,6 +128,7 @@ class _FoundryAppState extends State<FoundryApp> {
   void initState() {
     super.initState();
     widget.store.initialize();
+    lifecycle = AppLifecycleListener(onResume: widget.store.reconnect);
   }
 
   ThemeData theme(Brightness b) => ThemeData(
