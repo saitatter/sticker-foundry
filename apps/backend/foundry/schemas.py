@@ -115,6 +115,8 @@ class MediaOptions(Input):
     emojis: list[str] | None = Field(default=None, max_length=3)
     accessibilityText: str | None = Field(default=None, max_length=125)
     backgroundRemovalMode: Literal["none", "threshold", "ai", "person"] = "ai"
+    # Indexes of the people to keep, counted from the left, such as "0,2". Empty keeps everyone.
+    people: str | None = Field(default=None, pattern=r"^[0-7](,[0-7]){0,7}$")
     personBorderWidth: int = Field(default=0, ge=0, le=32)
     backgroundRemovalThreshold: int = Field(default=238, ge=180, le=255)
     backgroundRemovalFeather: int = Field(default=14, ge=0, le=48)

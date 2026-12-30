@@ -105,6 +105,51 @@ def shrink_photo(content: bytes, side: int) -> bytes:
     return output.getvalue()
 
 
+def find_people(content: bytes) -> tuple[np.ndarray, np.ndarray]:
+    """Boxes (fractions of the upright photo) and masks of the people in it, left to right."""
+    with tempfile.TemporaryDirectory(prefix="sticker-foundry-people-") as directory:
+        source, target = Path(directory) / "input", Path(directory) / "output"
+        source.write_bytes(content)
+        args = [
+            arg.replace("{input}", str(source)).replace("{output}", str(target))
+            for arg in shlex.split(get_settings().person_detect_command)
+        ]
+        subprocess.run(
+            args,
+            cwd=directory,
+            check=True,
+            capture_output=True,
+            timeout=get_settings().background_removal_timeout_ms / 1000,
+        )
+        with np.load(target) as found:
+            return found["boxes"], found["masks"]
+
+
+def keep_people(cutout: bytes, masks: np.ndarray, chosen: list[int]) -> bytes:
+    """Erase the people who were not chosen from a cutout of everyone."""
+    if not chosen or max(chosen) >= len(masks):
+        fail(400, "The chosen people were not found. Choose them again.")
+    with open_image(cutout) as source:
+        pixels = np.array(source.convert("RGBA"))
+    size = (pixels.shape[1], pixels.shape[0])
+
+    def area(indexes):
+        union = np.zeros((size[1], size[0]), bool)
+        for index in indexes:
+            union |= np.asarray(Image.fromarray(masks[index]).resize(size, Image.Resampling.BICUBIC)) > 0
+        return union
+
+    others = area(set(range(len(masks))) - set(chosen))
+    if others.any():
+        # The coarse masks only say whose each pixel is: it goes to the nearest person, so the
+        # fine edge of the cutout survives around those who were chosen.
+        keep = ndimage.distance_transform_edt(~area(chosen)) <= ndimage.distance_transform_edt(~others)
+        pixels[:, :, 3][~keep] = 0
+    output = io.BytesIO()
+    Image.fromarray(pixels).save(output, format="PNG", compress_level=1)
+    return output.getvalue()
+
+
 def background_cutout(content: bytes, options: MediaOptions) -> bytes:
     if options.backgroundRemovalMode == "none":
         return content
@@ -114,9 +159,15 @@ def background_cutout(content: bytes, options: MediaOptions) -> bytes:
         photo = shrink_photo(content, PERSON_INPUT_SIDE)
         try:
             cutout = run_remover(settings.person_cutout_command, photo)
+            if options.people:
+                chosen = [int(index) for index in options.people.split(",")]
+                cutout = keep_people(cutout, find_people(photo)[1], chosen)
             if (sticker := finish_sticker(cutout, options.personBorderWidth)) is not None:
                 return sticker
         except (OSError, subprocess.SubprocessError, HTTPException) as error:
+            if options.people:
+                # General removal would bring back the people the user left out.
+                fail(400, getattr(error, "detail", "Could not cut out the chosen people. Try again."))
             log.warning("Person cutout failed; using general removal: %s", type(error).__name__)
     if mode in ("ai", "person") and settings.background_removal_command:
         try:

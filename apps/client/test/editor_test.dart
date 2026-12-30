@@ -480,6 +480,78 @@ void main() {
     expect(saved!.bytes, cutoutBytes);
   });
 
+  testWidgets(
+    'editor keeps only the people chosen until the photo is mirrored',
+    (tester) async {
+      final photo = img.Image(width: 64, height: 32, numChannels: 4);
+      img.fill(photo, color: img.ColorRgba8(255, 255, 255, 255));
+      final bytes = Uint8List.fromList(img.encodePng(photo));
+      EditedMedia? saved;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                saved = await editMedia(
+                  context,
+                  bytes,
+                  'photo.png',
+                  findPeople: (bytes, name) async => const [
+                    Rect.fromLTRB(0, 0, .4, 1),
+                    Rect.fromLTRB(.6, 0, 1, 1),
+                  ],
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+      Future<void> settle(bool Function() done) async {
+        for (var i = 0; i < 40 && !done(); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await settle(
+        () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+      );
+      await tester.tap(find.byTooltip('Background'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('People'));
+      await tester.tap(find.text('People'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Choose people'));
+      await tester.tap(find.text('Choose people'));
+      await tester.pump();
+      await settle(() => find.text('Keep everyone').evaluate().isNotEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('person-box:0')));
+      await tester.pump();
+      await tester.tap(find.text('Keep 1 of 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Keeping 1 of 2 people'), findsOneWidget);
+
+      await tester.tap(find.text('Use image'));
+      await tester.pump();
+      await settle(() => saved != null);
+      expect(saved!.options['people'], '1');
+      expect(saved!.recipe!.forOtherPhotos().people, isEmpty);
+      final mirrored = saved!.recipe!.copy();
+      final framing = mirrored.document.framing;
+      mirrored.document.flipX = true;
+      expect(mirrored.document.framing, isNot(framing));
+    },
+  );
+
   test(
     'animated effects export all selected frames with preserved timing',
     () async {

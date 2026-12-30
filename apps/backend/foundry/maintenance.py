@@ -24,7 +24,8 @@ def purge_expired(db):
             MediaJob.status.in_(["COMPLETED", "FAILED", "CANCELLED"]),
             or_(
                 MediaJob.completed_at < moment - JOB_RETENTION,
-                (MediaJob.type == "cutout") & (MediaJob.completed_at < moment - PREVIEW_RETENTION),
+                MediaJob.type.in_(["cutout", "people"])
+                & (MediaJob.completed_at < moment - PREVIEW_RETENTION),
             ),
         )
         .with_for_update(skip_locked=True)

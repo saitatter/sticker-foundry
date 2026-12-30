@@ -2,6 +2,7 @@ part of 'pack.dart';
 
 extension _PackActions on _PackScreenState {
   CutoutPreviewer? get cutoutPreviewer => s.offline ? null : s.cutout;
+  PeopleFinder? get peopleFinder => s.offline ? null : s.findPeople;
 
   Future<void> upload({
     String? replace,
@@ -123,8 +124,11 @@ extension _PackActions on _PackScreenState {
           initial: file.recipe,
           textOnly: file.textOnly,
           previewCutout: !isAnimated && !tray ? cutoutPreviewer : null,
+          findPeople: !isAnimated && !tray ? peopleFinder : null,
         );
-        if (media?.applyToAll == true) sharedRecipe = media!.recipe;
+        if (media?.applyToAll == true) {
+          sharedRecipe = media!.recipe?.forOtherPhotos();
+        }
       }
       if (media == null) {
         await file.onHandled?.call();
@@ -157,6 +161,7 @@ extension _PackActions on _PackScreenState {
         sticker['fileName'],
         animated: pack?['isAnimated'] == true,
         previewCutout: pack?['isAnimated'] != true ? cutoutPreviewer : null,
+        findPeople: pack?['isAnimated'] != true ? peopleFinder : null,
         initial: EditorRecipe(
           document: EditDocument(),
           emojis: (sticker['emojis'] as List? ?? []).join(', '),

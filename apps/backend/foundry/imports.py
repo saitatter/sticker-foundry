@@ -85,6 +85,24 @@ def cutout_file(job_id: str, user: User = Depends(current_user), db: Session = d
     )
 
 
+@router.post("/people/jobs", status_code=202)
+def queue_people(
+    file: UploadFile = File(...),
+    user: User = Depends(current_user),
+    db: Session = db_dependency,
+):
+    if not get_settings().person_detect_command:
+        fail(400, "Choosing people is not set up on this server")
+    content = upload_bytes(file)
+    with open_image(content) as image:
+        if getattr(image, "n_frames", 1) > 1:
+            fail(400, "People can only be chosen in static images")
+    assert_queue_capacity(db)
+    key = get_storage().safe_key(f"{get_settings().s3_prefix}/jobs/{uuid4()}/input")
+    stage_file(db, key, content)
+    return enqueue(db, user.id, "people", {"inputKey": key})
+
+
 @router.post("/video")
 def convert_video(
     file: UploadFile = File(...),

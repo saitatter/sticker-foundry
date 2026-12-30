@@ -28,26 +28,30 @@ SMALL_MODEL_SHA256 = "1cb0fb360dadd15af77c639085d77a9df67db0c64315560c3de005f676
 SMALL_MODEL_SIZE = 512
 
 
-def small_model_path() -> Path:
+def cached_model(name: str, url: str, sha256: str) -> Path:
     """Return the cached model, downloading and verifying it on first use."""
     directory = Path(os.environ.get("U2NET_HOME", Path.home() / ".u2net"))
-    target = directory / f"{SMALL_MODEL}.onnx"
+    target = directory / f"{name}.onnx"
     if target.exists():
         return target
     directory.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256()
     partial = tempfile.NamedTemporaryFile(dir=directory, suffix=".part", delete=False)
     try:
-        with partial, urllib.request.urlopen(SMALL_MODEL_URL, timeout=60) as response:
+        with partial, urllib.request.urlopen(url, timeout=60) as response:
             while chunk := response.read(1024 * 1024):
                 digest.update(chunk)
                 partial.write(chunk)
-        if digest.hexdigest() != SMALL_MODEL_SHA256:
-            raise ValueError(f"{SMALL_MODEL} download does not match its checksum")
+        if digest.hexdigest() != sha256:
+            raise ValueError(f"{name} download does not match its checksum")
         os.replace(partial.name, target)
     finally:
         Path(partial.name).unlink(missing_ok=True)
     return target
+
+
+def small_model_path() -> Path:
+    return cached_model(SMALL_MODEL, SMALL_MODEL_URL, SMALL_MODEL_SHA256)
 
 
 def remove_with_small_model(content: bytes) -> bytes:

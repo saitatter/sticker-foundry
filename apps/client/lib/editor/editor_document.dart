@@ -129,6 +129,18 @@ class EditDocument {
     ..texts = texts.map((t) => t.copy()).toList()
     ..decorations = decorations.map((d) => d.copy()).toList()
     ..lasso = lasso.map((loop) => [...loop]).toList();
+
+  /// Changes when the photo is turned, mirrored or cut, which renumbers the people in it.
+  Object get framing => (
+    rotation,
+    flipX,
+    flipY,
+    crop,
+    cropShape,
+    imageScale,
+    imageOffset,
+    lasso.length,
+  );
   bool get transformed =>
       rotation != 0 ||
       flipX ||
@@ -206,10 +218,13 @@ class EditorRecipe {
   final bool optimize, animatedCompress, includeEmptyMetadata;
   // White border of a People cutout, in sticker pixels.
   final int personBorderWidth;
+  // Which people of a People cutout to keep, counted from the left. Empty keeps all.
+  final List<int> people;
   EditorRecipe({
     required this.document,
     this.background = 'none',
     this.personBorderWidth = 0,
+    this.people = const [],
     this.emojis = '',
     this.accessibilityText = '',
     this.trimStart = 0,
@@ -220,10 +235,14 @@ class EditorRecipe {
     this.animatedCompress = true,
     this.includeEmptyMetadata = false,
   });
-  EditorRecipe copy() => EditorRecipe(
+
+  /// The same edits for another photo, where other people are in the picture.
+  EditorRecipe forOtherPhotos() => copy(people: const []);
+  EditorRecipe copy({List<int>? people}) => EditorRecipe(
     document: document.copy(),
     background: background,
     personBorderWidth: personBorderWidth,
+    people: people ?? this.people,
     emojis: emojis,
     accessibilityText: accessibilityText,
     trimStart: trimStart,
@@ -242,6 +261,8 @@ class EditorRecipe {
     'backgroundRemovalMode': tray || animated ? 'none' : background,
     if (!tray && !animated && background == 'person')
       'personBorderWidth': personBorderWidth,
+    if (!tray && !animated && background == 'person' && people.isNotEmpty)
+      'people': people.join(','),
     'backgroundRemovalThreshold': document.threshold.round(),
     'backgroundRemovalFeather': document.feather.round(),
     'backgroundRemovalCleanupSpeckles': document.cleanup,

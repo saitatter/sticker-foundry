@@ -34,7 +34,7 @@ def assert_queue_capacity(db):
     waiting = db.scalar(
         select(func.count())
         .select_from(MediaJob)
-        .where(MediaJob.type.in_(["media", "cutout"]), MediaJob.status == "QUEUED")
+        .where(MediaJob.type.in_(["media", "cutout", "people"]), MediaJob.status == "QUEUED")
     )
     if waiting >= settings.media_queue_max_waiting:
         from fastapi import HTTPException
@@ -47,8 +47,8 @@ def assert_queue_capacity(db):
 
 
 def queue_name(kind):
-    """Cutout previews run the same models as uploads, so they share the media worker."""
-    return "media" if kind == "cutout" else kind
+    """Previews and people detection run models like uploads do, so they share the media worker."""
+    return "media" if kind in ("cutout", "people") else kind
 
 
 def dispatch(job_id, kind):
