@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
 import 'editor_document.dart';
@@ -344,6 +345,22 @@ class _ImageEditorState extends State<ImageEditor>
     });
     updatePreview();
   }
+
+  // Layers move with the finger instead of jumping under it.
+  Offset dragged(Offset delta) => Offset(
+    (baseLayerPosition.dx + delta.dx).clamp(0.0, 1.0),
+    (baseLayerPosition.dy + delta.dy).clamp(0.0, 1.0),
+  );
+
+  // Layers follow the fingers at once, also when they only rotate.
+  Widget quickLayerGestures(Widget child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(
+      gestureSettings: [EditorTool.text, EditorTool.decorate].contains(tool)
+          ? const DeviceGestureSettings(touchSlop: 1)
+          : null,
+    ),
+    child: child,
+  );
 
   Offset point(Offset local, Size size) {
     final side = math.min(size.width, size.height) * .90;
@@ -1064,12 +1081,11 @@ class _ImageEditorState extends State<ImageEditor>
                             selectedDecoration >= 0 &&
                             selectedDecoration < doc.decorations.length) {
                           doc.decorations[selectedDecoration].position =
-                              clamped;
+                              dragged(p - startPoint);
                         }
                         if (tool == EditorTool.text && selectedText >= 0) {
-                          doc.texts[selectedText].position = Offset(
-                            p.dx.clamp(0, 1),
-                            p.dy.clamp(0, 1),
+                          doc.texts[selectedText].position = dragged(
+                            p - startPoint,
                           );
                         }
                         if (tool == EditorTool.crop) {
@@ -1230,10 +1246,16 @@ class _ImageEditorState extends State<ImageEditor>
                   ),
                 Expanded(
                   child: wide
-                      ? Row(children: [toolbar, canvas, controls])
+                      ? Row(
+                          children: [
+                            toolbar,
+                            quickLayerGestures(canvas),
+                            controls,
+                          ],
+                        )
                       : Column(
                           children: [
-                            canvas,
+                            quickLayerGestures(canvas),
                             controls,
                             Material(child: toolbar),
                           ],
