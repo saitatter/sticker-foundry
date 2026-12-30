@@ -6,6 +6,7 @@ export 'settings_panels.dart' show TeamScreen;
 
 import '../core/api.dart';
 import '../core/store.dart';
+import 'app_update.dart';
 import 'common.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -154,6 +155,7 @@ class SettingsScreen extends StatelessWidget {
             ],
           ),
         ),
+        ...updateSettings(context, s),
         ListTile(
           leading: const Icon(Icons.password),
           title: const Text('Change password'),

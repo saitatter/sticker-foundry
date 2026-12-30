@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
@@ -13,6 +14,7 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <provider android:name="com.stickerfoundry.app.whatsapp.StickerContentProvider" android:authorities="${applicationId}.stickercontentprovider" android:enabled="true" android:exported="true" android:grantUriPermissions="true" android:readPermission="com.whatsapp.sticker.READ" />
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

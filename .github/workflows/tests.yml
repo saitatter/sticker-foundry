@@ -100,6 +100,11 @@ jobs:
         working-directory: apps/client/android
         run: ./gradlew :app:lintDebug
 
+      # Releases are optimized and linted differently, so problems must show before publishing.
+      - name: Build Android release APK
+        working-directory: apps/client
+        run: flutter build apk --release --target-platform android-arm64
+
       - name: Keep the Android QA build
         uses: actions/upload-artifact@v7
         with:

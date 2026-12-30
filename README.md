@@ -80,7 +80,7 @@ Get the latest build from the **[Releases page](https://github.com/saitatter/sti
 | **Web** | Served by the Docker web service, or `sticker-foundry-web.tar.gz` |
 | **Server** | `sticker-foundry-server-package.tar.gz` with the source and Docker files |
 
-The macOS app is not notarized, so macOS may block it on first start. There is no prebuilt iOS app. WhatsApp import works on Android only.
+After the first install, the signed Android app updates itself: it asks GitHub for the latest release on start, which you can turn off in Settings. The macOS app is not notarized, so macOS may block it on first start. There is no prebuilt iOS app. WhatsApp import works on Android only.
 
 ## Run the server
 
@@ -107,6 +107,7 @@ For HTTPS, email and published images, follow the [server guide](docs/DEPLOY_SER
 
 - **WhatsApp does not accept a pack:** open **Overview** in the pack to see what is missing, then check the [WhatsApp notes](docs/WHATSAPP_VALIDATION.md).
 - **WhatsApp stickers do not appear in the folder import:** WhatsApp does not share its whole collection with other apps. Copy the files to an accessible folder such as Downloads.
+- **Android refuses to install a new version:** versions up to 2.1.0 were signed differently. Uninstall the app once, install the latest APK and sign in again; packs stay on the server.
 - **Anything else:** open an [issue](https://github.com/saitatter/sticker-foundry/issues).
 
 ---

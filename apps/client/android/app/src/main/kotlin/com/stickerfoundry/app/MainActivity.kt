@@ -17,6 +17,7 @@ class MainActivity : FlutterActivity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val folders by lazy { FolderImportBridge(this) }
     private val shares by lazy { ShareIntentBridge(this) }
+    private val updates by lazy { UpdateBridge(this) }
     private var importResult: MethodChannel.Result? = null
     private val authority = BuildConfig.CONTENT_PROVIDER_AUTHORITY
 
@@ -53,12 +54,15 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(engine)
         val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "com.stickerfoundry.app/native")
         shares.attach(channel)
+        updates.attach(channel)
         channel.setMethodCallHandler { call, result ->
             val args = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
             if (folders.handles(call.method)) {
                 folders.handle(call, result)
             } else if (shares.handles(call.method)) {
                 shares.handle(call, result)
+            } else if (updates.handles(call.method)) {
+                updates.handle(call, result)
             } else if (call.method == "importPack" || call.method == "openWhatsApp") {
                 val pkg = if (args["business"] == true) "com.whatsapp.w4b" else "com.whatsapp"
                 try {

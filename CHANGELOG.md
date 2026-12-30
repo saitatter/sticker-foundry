@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+Update the Android app from inside the app. Moving from 2.1.0 or earlier to this version needs one last manual step: uninstall the old app, install the new one and sign in again. Your packs stay on the server; offline downloads have to be fetched again.
+
+### Features
+
+- **Update inside the Android app:** see when a new version is out, read what changed, then download and install it without leaving the app. The app checks GitHub when it starts; turn that off or check by hand in Settings. Downloads are verified before Android asks you to confirm.
+
+### CI & Build
+
+- **Check the release app before publishing:** CI also builds the optimized Android app, not only the debug one.
+
 ## 2.1.0 - 2026-12-25
 
 Create stickers from photos, text or existing packs, cut them out by hand or automatically, import image folders and arrange packs with live drag previews. The macOS app is built but not tested. Databases from 2.0.0 are upgraded in place when the server starts, so back up first.

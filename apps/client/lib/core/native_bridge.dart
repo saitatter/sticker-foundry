@@ -38,14 +38,45 @@ class NativeBridge {
   static bool get android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  static void Function(double)? _onUpdateProgress;
+
   static void listenSharedItems(Future<void> Function() onAvailable) {
     if (!android) return;
     channel.setMethodCallHandler((call) async {
       if (call.method == 'sharedItemsAvailable') {
         await onAvailable();
+      } else if (call.method == 'updateProgress') {
+        _onUpdateProgress?.call(call.arguments as double);
       }
     });
   }
+
+  /// The installed version, or null when a release cannot replace this build.
+  static Future<String?> updatableVersion() async {
+    final info = await channel.invokeMapMethod<String, Object?>('appVersion');
+    return info?['updatable'] == true ? info!['version'] as String : null;
+  }
+
+  /// Ends with `installed`, `cancelled` or `permission`.
+  static Future<String?> installUpdate(
+    String url,
+    String sha256,
+    int size, {
+    required void Function(double) onProgress,
+  }) async {
+    _onUpdateProgress = onProgress;
+    try {
+      return await channel.invokeMethod<String>('installUpdate', {
+        'url': url,
+        'sha256': sha256,
+        'size': size,
+      });
+    } finally {
+      _onUpdateProgress = null;
+    }
+  }
+
+  static Future<void> cancelUpdate() => channel.invokeMethod('cancelUpdate');
 
   static Future<({List<SharedMediaItem> items, int skipped})>
   consumeSharedItems() async {
