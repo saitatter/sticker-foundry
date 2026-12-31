@@ -36,6 +36,17 @@ void main() {
     },
   );
 
+  test('sampling at the source frame rate keeps every frame', () {
+    // A converted 30 FPS video stores whole milliseconds, so frame edges sit
+    // just after the sampling steps.
+    final timing = AnimationTiming([
+      for (var i = 0; i < 50; i++) ...[33, 34, 33],
+    ]);
+    expect(timing.sample(0, 2.5, 30).map((f) => f.index), [
+      for (var i = 0; i < 75; i++) i,
+    ]);
+  });
+
   test(
     'batch recipes are independent snapshots and avoid applying trim twice',
     () {

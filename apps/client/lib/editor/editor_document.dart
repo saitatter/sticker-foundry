@@ -355,7 +355,10 @@ class AnimationTiming {
       if (from >= total) break;
       final to = ((i + 1) * 100 / fps).round().clamp(0, total);
       if (to <= from) continue;
-      final index = frameAt(start + i / fps), duration = to - from;
+      // Take the frame shown mid-step: whole-millisecond frame edges drift
+      // around the steps.
+      final middle = start + (from + to) / 200;
+      final index = frameAt(middle), duration = to - from;
       if (frames.isNotEmpty && frames.last.index == index) {
         final previous = frames.removeLast();
         frames.add(SampledFrame(index, previous.centiseconds + duration));

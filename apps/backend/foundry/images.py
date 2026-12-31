@@ -259,7 +259,8 @@ def sample_animation(delays: list[int], options: MediaOptions) -> list[tuple[int
     i = 0
     while start + i * step < end:
         at = start + i * step
-        index = min(bisect.bisect_right(ends, at), len(delays) - 1)
+        # Take the frame shown mid-step: whole-millisecond frame edges drift around the steps.
+        index = min(bisect.bisect_right(ends, (at + min(end, at + step)) / 2), len(delays) - 1)
         duration = max(1, round(min(end, at + step) - start) - round(at - start))
         if samples and samples[-1][0] == index:
             samples[-1] = (index, samples[-1][1] + duration)
