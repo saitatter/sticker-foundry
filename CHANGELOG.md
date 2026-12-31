@@ -10,6 +10,7 @@ Update the Android app from inside the app, customize automatic people cutouts, 
 - **Choose who to cut out:** when a photo has several people, tap Choose people and keep one, a few or all of them. The server needs the AI option and the same version.
 - **Choose the People border:** people cutouts now start without a border; add a white one of 1 to 32 sticker pixels before previewing or saving. The server needs the same version.
 - **Exact trim:** type the start and end of an animated sticker in seconds, such as 2.5, or keep using the slider.
+- **See the saved quality:** after saving a sticker, the app shows the quality and file size the server used, and says when it softened a busy animation to fit. The server needs the same version.
 
 ### Fixes
 
@@ -18,6 +19,7 @@ Update the Android app from inside the app, customize automatic people cutouts, 
 - **Smoother video stickers:** videos are now converted at 30 frames a second, and clips trimmed to about 2.5 seconds keep them all. Longer clips stay at 15 to fit the WhatsApp size limit. Editing a saved video sticker again keeps its frame rate.
 - **Trimmed animations save:** trimming an animated sticker no longer fails with a "frames of at least 8ms" error.
 - **Busy clips no longer fail:** when a video is too detailed for the WhatsApp size limit, the sticker loses a little sharpness instead of showing an error.
+- **Whole frame rates:** the FPS slider now moves in whole frames instead of showing values such as 15.8.
 - **Visible video length:** choosing or recording a video now says that clips can be up to 10 seconds.
 
 ### CI & Build

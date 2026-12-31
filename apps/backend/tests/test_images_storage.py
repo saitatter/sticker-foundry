@@ -120,5 +120,6 @@ def test_the_best_fitting_quality_is_found_in_few_encodes(limit, expected):
         return b"x" * quality
 
     result = best_fit(encode, qualities(None), limit)
-    assert (len(result) if result else None) == expected
+    assert (len(result[0]) if result else None) == expected
+    assert result is None or result[1] == expected
     assert len(calls) <= 4

@@ -50,13 +50,19 @@ void main() {
       requests.add(path);
       return http.Response(switch (path) {
         'packs/p' => '{"id":"p","imageDataVersion":"1"}',
-        'packs/p/stickers/jobs' => '{"id":"job","status":"COMPLETED"}',
+        'packs/p/stickers/jobs' =>
+          '{"id":"job","status":"COMPLETED","result":{"sizeBytes":491000,'
+              '"encoding":{"quality":25,"softened":true}}}',
         'sync/packs' => '{"packs":[{"id":"p","canExport":false}]}',
         _ => '[]',
       }, 200);
     });
     store.cached['p'] = {'id': 'p'};
     await store.upload('p', Uint8List(1), 'a.png', {});
+    expect(
+      store.notice,
+      'Sticker saved at quality 25, softened to fit · 480 KB',
+    );
     expect(requests.where((path) => path == 'packs'), hasLength(1));
     expect(requests.where((path) => path == 'teams'), hasLength(1));
     expect(requests, contains('sync/packs'));

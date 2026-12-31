@@ -20,8 +20,9 @@ extension _EditorPanel on _ImageEditorState {
     double value,
     double min,
     double max,
-    ValueChanged<double> action,
-  ) => Row(
+    ValueChanged<double> action, {
+    bool whole = false,
+  }) => Row(
     children: [
       SizedBox(width: 80, child: Text(title)),
       Expanded(
@@ -31,12 +32,12 @@ extension _EditorPanel on _ImageEditorState {
           max: max,
           onChangeStart: (_) => checkpoint(),
           onChanged: (v) {
-            rebuild(() => action(v));
+            rebuild(() => action(whole ? v.roundToDouble() : v));
             updatePreview();
           },
         ),
       ),
-      SizedBox(width: 36, child: Text(value.toStringAsFixed(1))),
+      SizedBox(width: 36, child: Text(value.toStringAsFixed(whole ? 0 : 1))),
     ],
   );
   Widget panel() => Column(
@@ -676,7 +677,7 @@ extension _EditorPanel on _ImageEditorState {
             }
           },
         ),
-        slider('FPS', fps, 1, 30, (v) => chosenFps = v),
+        slider('FPS', fps, 1, 30, (v) => chosenFps = v, whole: true),
         CheckboxListTile(
           dense: true,
           title: const Text('Compress animation'),

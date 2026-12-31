@@ -700,6 +700,10 @@ void main() {
         ),
       );
       expect(slider.value, fps);
+      expect(find.text('$fps'), findsOneWidget);
+      slider.onChanged!(15.8);
+      await tester.pump();
+      expect(find.text('16'), findsOneWidget);
     });
   }
 
@@ -744,7 +748,7 @@ void main() {
     await tester.tap(find.byTooltip('Animation'));
     await tester.pumpAndSettle();
 
-    expect(find.text('20.0'), findsOneWidget);
+    expect(find.text('20'), findsOneWidget);
   });
 
   testWidgets('trim accepts exact seconds typed in the fields', (tester) async {
