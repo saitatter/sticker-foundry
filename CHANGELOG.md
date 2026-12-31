@@ -19,6 +19,7 @@ Update the Android app from inside the app, customize automatic people cutouts, 
 - **Smoother video stickers:** videos are now converted at 30 frames a second, and clips trimmed to about 2.5 seconds keep them all. Longer clips stay at 15 to fit the WhatsApp size limit. Editing a saved video sticker again keeps its frame rate.
 - **Trimmed animations save:** trimming an animated sticker no longer fails with a "frames of at least 8ms" error.
 - **Busy clips no longer fail:** when a video is too detailed for the WhatsApp size limit, the sticker loses a little sharpness instead of showing an error.
+- **Whole frame rates:** the FPS slider now moves in whole frames instead of showing values such as 15.8.
 - **Visible video length:** choosing or recording a video now says that clips can be up to 10 seconds.
 
 ### CI & Build
