@@ -126,4 +126,5 @@ def apply_upload(
         sticker.id,
         {"packId": pack_id, "before": before, "after": data(sticker)},
     )
-    return sticker_data(sticker)
+    encoding = {"quality": result.quality, "softened": result.softened}
+    return {**sticker_data(sticker), "encoding": encoding}

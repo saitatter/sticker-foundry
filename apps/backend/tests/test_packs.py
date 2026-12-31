@@ -128,6 +128,7 @@ def test_queued_upload_export_and_failed_job_retry(client, owner):
     pack = make_pack(client, headers)
     job = upload(client, headers, pack["id"], queued=True)
     assert job["status"] == "COMPLETED", job
+    assert job["result"]["encoding"] == {"quality": 90, "softened": False}, job
     for index in [1, 2]:
         upload(client, headers, pack["id"], index)
     export = client.post(f"/api/packs/{pack['id']}/export/jobs", headers=headers)

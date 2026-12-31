@@ -123,7 +123,11 @@ mixin ServerJobs on StoreState, OfflinePacks {
       version: '${detail['imageDataVersion']}',
     );
     if (!tray) {
-      await track({...object(result), 'label': filename}, packId);
+      final job = await track({...object(result), 'label': filename}, packId);
+      await afterPackMutation(packId);
+      // Keep a warning from the refresh: it matters more than this message.
+      notice ??= savedMessage(object(job['result']));
+      return;
     }
     await afterPackMutation(packId);
   }
@@ -151,4 +155,12 @@ mixin ServerJobs on StoreState, OfflinePacks {
     );
     return await api.request('packs/$id/export', raw: true) as Uint8List;
   }
+}
+
+/// What the server saved: it lowers the quality until the file fits.
+String savedMessage(Json sticker) {
+  final encoding = object(sticker['encoding']);
+  final softened = encoding['softened'] == true ? ', softened to fit' : '';
+  final size = ((sticker['sizeBytes'] as num) / 1024).ceil();
+  return 'Sticker saved at quality ${encoding['quality']}$softened · $size KB';
 }

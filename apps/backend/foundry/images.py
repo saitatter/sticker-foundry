@@ -31,6 +31,8 @@ class ProcessedImage:
     width: int
     height: int
     perceptual_hash: str
+    quality: int
+    softened: bool
 
     @property
     def sha256(self) -> str:
@@ -228,17 +230,17 @@ def qualities(preferred: int | None) -> list[int]:
     )
 
 
-def best_fit(encode, choices: list[int], limit: int) -> bytes | None:
+def best_fit(encode, choices: list[int], limit: int) -> tuple[bytes, int] | None:
     """Encode at the best quality that fits. Most images fit at the first choice; otherwise halve the rest."""
     result = encode(choices[0])
     if len(result) <= limit:
-        return result
+        return result, choices[0]
     best, low, high = None, 1, len(choices)
     while low < high:
         middle = (low + high) // 2
         result = encode(choices[middle])
         if len(result) <= limit:
-            best, high = result, middle
+            best, high = (result, choices[middle]), middle
         else:
             low = middle + 1
     return best
@@ -334,20 +336,25 @@ def process_image(
             )
             return output.getvalue()
 
-        result = best_fit(encode, qualities(preferred), limit)
-        if result is None and animated and not tray:
-            result = softened_fit(encode, frames, qualities(preferred)[-1], limit)
-        if result is None:
+        choices, softened = qualities(preferred), False
+        fitted = best_fit(encode, choices, limit)
+        if fitted is None and animated and not tray:
+            soft = softened_fit(encode, frames, choices[-1], limit)
+            fitted, softened = (soft, choices[-1]) if soft else None, True
+        if fitted is None:
             fail(
                 400,
                 f"Image cannot be compressed below {limit} bytes without excessive quality loss."
                 + (" Shorten the clip or lower its frame rate." if animated and not tray else ""),
             )
+        result, quality = fitted
         if animated and not tray:
             with Image.open(io.BytesIO(result)) as checked:
                 if getattr(checked, "n_frames", 1) < 2:
                     fail(400, "Animated edit must retain at least two distinct frames")
-        return ProcessedImage(result, frames[0].width, frames[0].height, perceptual_hash(frames[0]))
+        return ProcessedImage(
+            result, frames[0].width, frames[0].height, perceptual_hash(frames[0]), quality, softened
+        )
     except (OSError, ValueError) as error:
         fail(400, f"Image could not be processed: {error}")
     finally:
