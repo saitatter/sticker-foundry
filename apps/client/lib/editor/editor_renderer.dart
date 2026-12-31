@@ -166,7 +166,6 @@ Future<EditedMedia> renderEditedMedia(
     );
   }
   final codec = await editorCodec(bytes);
-  double? bakedDuration;
   try {
     if (!animated || tray) {
       final frame = await codec.getNextFrame();
@@ -240,12 +239,10 @@ Future<EditedMedia> renderEditedMedia(
     } finally {
       current?.dispose();
     }
-    bakedDuration =
-        samples.fold<int>(0, (sum, frame) => sum + frame.centiseconds) / 100;
     return EditedMedia(
       encoder.finish()!,
       'edited-animation.gif',
-      recipe.options(animated: true, bakedDuration: bakedDuration),
+      recipe.options(animated: true, baked: true),
       recipe: recipe.copy(),
     );
   } finally {

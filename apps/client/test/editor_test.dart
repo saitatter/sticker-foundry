@@ -36,6 +36,17 @@ void main() {
     },
   );
 
+  test('sampling at the source frame rate keeps every frame', () {
+    // A converted 30 FPS video stores whole milliseconds, so frame edges sit
+    // just after the sampling steps.
+    final timing = AnimationTiming([
+      for (var i = 0; i < 50; i++) ...[33, 34, 33],
+    ]);
+    expect(timing.sample(0, 2.5, 30).map((f) => f.index), [
+      for (var i = 0; i < 75; i++) i,
+    ]);
+  });
+
   test(
     'batch recipes are independent snapshots and avoid applying trim twice',
     () {
@@ -55,9 +66,9 @@ void main() {
       expect(copy.document.strokes, isEmpty);
       expect(copy.document.autoFit && copy.document.outline, isTrue);
       expect(copy.options(animated: false)['staticQuality'], 65);
-      final options = copy.options(animated: true, bakedDuration: 3);
-      expect(options['animatedTrimStart'], 0);
-      expect(options['animatedTrimEnd'], 3);
+      final options = copy.options(animated: true);
+      expect(options['animatedTrimStart'], 2);
+      expect(options['animatedTrimEnd'], 5);
       expect(options['emojis'], ['a', 'b', 'c']);
       expect(
         copy.options(animated: false, tray: true).containsKey('staticQuality'),
@@ -581,8 +592,10 @@ void main() {
       expect(result.frames.map((f) => f.frameDuration), [300, 200]);
       expect(result.frames.first.getPixel(256, 256).g, greaterThan(200));
       expect(result.frames.last.getPixel(256, 256).b, greaterThan(200));
-      expect(output.options['animatedTrimStart'], 0);
-      expect(output.options['animatedTrimEnd'], .5);
+      // The frames are final: the server must not sample them again.
+      expect(output.options, isNot(contains('animatedTrimStart')));
+      expect(output.options, isNot(contains('animatedTrimEnd')));
+      expect(output.options, isNot(contains('animatedFrameRate')));
     },
   );
 

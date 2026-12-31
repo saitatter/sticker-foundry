@@ -258,7 +258,7 @@ class EditorRecipe {
   Json options({
     required bool animated,
     bool tray = false,
-    double? bakedDuration,
+    bool baked = false,
   }) => {
     'backgroundRemovalMode': tray || animated ? 'none' : background,
     if (!tray && !animated && background == 'person')
@@ -280,9 +280,13 @@ class EditorRecipe {
       'accessibilityText': accessibilityText.trim(),
     if (!animated && optimize && !tray) 'staticQuality': quality.round(),
     if (animated && !tray) ...{
-      'animatedTrimStart': bakedDuration == null ? trimStart : 0,
-      'animatedTrimEnd': bakedDuration ?? trimEnd,
-      'animatedFrameRate': (fps ?? 15).round(),
+      // Baked frames already have the trim and frame rate; sending them would
+      // make the server sample a second time and drop frames.
+      if (!baked) ...{
+        'animatedTrimStart': trimStart,
+        'animatedTrimEnd': trimEnd,
+        'animatedFrameRate': (fps ?? 15).round(),
+      },
       if (animatedCompress) 'animatedQuality': quality.round(),
     },
   };
@@ -351,7 +355,10 @@ class AnimationTiming {
       if (from >= total) break;
       final to = ((i + 1) * 100 / fps).round().clamp(0, total);
       if (to <= from) continue;
-      final index = frameAt(start + i / fps), duration = to - from;
+      // Take the frame shown mid-step: whole-millisecond frame edges drift
+      // around the steps.
+      final middle = start + (from + to) / 200;
+      final index = frameAt(middle), duration = to - from;
       if (frames.isNotEmpty && frames.last.index == index) {
         final previous = frames.removeLast();
         frames.add(SampledFrame(index, previous.centiseconds + duration));
