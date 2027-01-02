@@ -89,7 +89,6 @@ extension _EditorPanel on _ImageEditorState {
           ],
         ),
         const Text('Pinch to resize the image, drag to move it.'),
-        slider('Image zoom', doc.imageScale, .25, 3, (v) => doc.imageScale = v),
       ],
       if (widget.allowBatch)
         CheckboxListTile(
