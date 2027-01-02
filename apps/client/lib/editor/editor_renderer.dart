@@ -212,7 +212,8 @@ Future<EditedMedia> renderEditedMedia(
     // Filmed clips can outgrow the upload limit as GIF, so shrink until they fit.
     var side = 512;
     while (true) {
-      final encoder = image.GifEncoder();
+      // Dithering noise makes the sticker much harder to compress.
+      final encoder = image.GifEncoder(dither: image.DitherKernel.none);
       ui.Image? current;
       var currentIndex = -1;
       try {
