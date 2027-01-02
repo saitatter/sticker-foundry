@@ -100,7 +100,8 @@ extension _EditorPanel on _ImageEditorState {
         ),
       if (tool == EditorTool.crop) ...[
         const Text(
-          'Drag a corner to crop, or drag inside the frame to move it.',
+          'Drag a corner to crop, drag inside the frame to move it, or '
+          'pinch to resize the image.',
         ),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,

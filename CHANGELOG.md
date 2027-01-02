@@ -9,6 +9,7 @@ Update the Android app from inside the app, customize automatic people cutouts, 
 - **Update inside the Android app:** see when a new version is out, read what changed, then download and install it without leaving the app. The app checks GitHub when it starts; turn that off or check by hand in Settings. Downloads are verified before Android asks you to confirm.
 - **Choose who to cut out:** when a photo has several people, tap Choose people and keep one, a few or all of them. The server needs the AI option and the same version.
 - **Choose the People border:** people cutouts now start without a border; add a white one of 1 to 32 sticker pixels before previewing or saving. The server needs the same version.
+- **Pinch to zoom the image:** in the Crop tool, two fingers now enlarge, shrink and move the picture or animation inside the sticker.
 - **Exact trim:** type the start and end of an animated sticker in seconds, such as 2.5, or keep using the slider.
 
 ### Fixes

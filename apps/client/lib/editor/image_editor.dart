@@ -112,6 +112,12 @@ class _ImageEditorState extends State<ImageEditor>
       startFocal = Offset.zero,
       startPoint = Offset.zero;
   Rect startCrop = const Rect.fromLTWH(0, 0, 1, 1);
+  // A pinch in the crop tool resizes the image, not the crop frame.
+  int pointers = 0;
+  bool pinched = false, cropSaved = false;
+  Rect pinchCrop = const Rect.fromLTWH(0, 0, 1, 1);
+  double baseImageScale = 1;
+  Offset baseImageOffset = Offset.zero;
   int selectedText = -1, selectedDecoration = -1, cropCorner = -1;
   List<Offset> lassoDraft = [];
   Offset? loupeCanvasPoint, loupeLocalPoint;
@@ -368,6 +374,41 @@ class _ImageEditorState extends State<ImageEditor>
     ),
     child: child,
   );
+
+  void pointerDown() {
+    if (++pointers == 1) {
+      pinched = cropSaved = false;
+      pinchCrop = doc.crop;
+    } else if (tool == EditorTool.crop) {
+      // The first finger may have nudged the frame before the second landed.
+      setState(() {
+        pinched = true;
+        doc.crop = pinchCrop;
+      });
+    }
+  }
+
+  // Keeps the part of the image under the fingers under them while it grows.
+  void pinchImage(Offset from, Offset to, double factor) {
+    final scale = (baseImageScale * factor).clamp(.25, 3.0);
+    final grown = scale / baseImageScale;
+    const middle = Offset(.5, .5);
+    var shift = (to - middle) - (from - middle) * grown;
+    // The image is flipped after it is rotated, so undo them in that order.
+    shift = Offset(
+      doc.flipX ? -shift.dx : shift.dx,
+      doc.flipY ? -shift.dy : shift.dy,
+    );
+    for (var i = 0; i < (4 - doc.rotation % 4) % 4; i++) {
+      shift = Offset(-shift.dy, shift.dx);
+    }
+    final moved = baseImageOffset * grown + shift;
+    doc.imageScale = scale;
+    doc.imageOffset = Offset(
+      moved.dx.clamp(-1.0, 1.0),
+      moved.dy.clamp(-1.0, 1.0),
+    );
+  }
 
   Offset point(Offset local, Size size) {
     final side = math.min(size.width, size.height) * .90;
@@ -894,7 +935,7 @@ class _ImageEditorState extends State<ImageEditor>
               child: LayoutBuilder(
                 builder: (context, bounds) {
                   final size = bounds.biggest;
-                  return GestureDetector(
+                  final gestures = GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onDoubleTap: () => setState(() {
                       zoom = 1;
@@ -905,6 +946,13 @@ class _ImageEditorState extends State<ImageEditor>
                       basePan = pan;
                       startFocal = details.localFocalPoint;
                       if (details.pointerCount > 1) {
+                        if (tool == EditorTool.crop) {
+                          if (!cropSaved) checkpoint();
+                          cropSaved = true;
+                          baseImageScale = doc.imageScale;
+                          baseImageOffset = doc.imageOffset;
+                          startPoint = point(startFocal, size);
+                        }
                         setState(() {
                           loupeCanvasPoint = null;
                           loupeLocalPoint = null;
@@ -956,6 +1004,7 @@ class _ImageEditorState extends State<ImageEditor>
                           }
                         }
                         checkpoint();
+                        cropSaved = true;
                       }
                       if (tool == EditorTool.freehand) {
                         lassoDraft = [startPoint];
@@ -1053,6 +1102,18 @@ class _ImageEditorState extends State<ImageEditor>
                               (((degrees + 180) % 360 + 360) % 360) - 180;
                           return;
                         }
+                        if (tool == EditorTool.crop &&
+                            details.pointerCount > 1) {
+                          pinchImage(
+                            startPoint,
+                            point(details.localFocalPoint, size),
+                            details.scale,
+                          );
+                          updatePreview();
+                          return;
+                        }
+                        // A finger left over from a pinch moves nothing.
+                        if (tool == EditorTool.crop && pinched) return;
                         if (details.pointerCount > 1 ||
                             tool == EditorTool.move) {
                           zoom = (baseZoom * details.scale).clamp(1, 6);
@@ -1191,6 +1252,12 @@ class _ImageEditorState extends State<ImageEditor>
                             : null,
                       ),
                     ),
+                  );
+                  return Listener(
+                    onPointerDown: (_) => pointerDown(),
+                    onPointerUp: (_) => pointers--,
+                    onPointerCancel: (_) => pointers--,
+                    child: gestures,
                   );
                 },
               ),
