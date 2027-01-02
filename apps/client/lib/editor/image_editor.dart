@@ -112,6 +112,12 @@ class _ImageEditorState extends State<ImageEditor>
       startFocal = Offset.zero,
       startPoint = Offset.zero;
   Rect startCrop = const Rect.fromLTWH(0, 0, 1, 1);
+  // A pinch resizes the image itself, except where fingers paint or hold a layer.
+  int pointers = 0;
+  bool pinched = false, gestureSaved = false;
+  Rect pinchCrop = const Rect.fromLTWH(0, 0, 1, 1);
+  double pinchScale = 1, baseImageScale = 1;
+  Offset pinchOffset = Offset.zero, baseImageOffset = Offset.zero;
   int selectedText = -1, selectedDecoration = -1, cropCorner = -1;
   List<Offset> lassoDraft = [];
   Offset? loupeCanvasPoint, loupeLocalPoint;
@@ -368,6 +374,54 @@ class _ImageEditorState extends State<ImageEditor>
     ),
     child: child,
   );
+
+  bool get resizesImage => !const [
+    EditorTool.freehand,
+    EditorTool.text,
+    EditorTool.draw,
+    EditorTool.decorate,
+    EditorTool.erase,
+    EditorTool.restore,
+  ].contains(tool);
+
+  void pointerDown() {
+    if (++pointers == 1) {
+      pinched = gestureSaved = false;
+      pinchCrop = doc.crop;
+      pinchScale = doc.imageScale;
+      pinchOffset = doc.imageOffset;
+    } else if (resizesImage && pointers == 2 && !pinched) {
+      // The first finger may have nudged things before the second landed.
+      setState(() {
+        pinched = true;
+        doc.crop = pinchCrop;
+        doc.imageScale = pinchScale;
+        doc.imageOffset = pinchOffset;
+      });
+    }
+  }
+
+  // Keeps the part of the image under the fingers under them while it grows.
+  void pinchImage(Offset from, Offset to, double factor) {
+    final scale = (baseImageScale * factor).clamp(.25, 3.0);
+    final grown = scale / baseImageScale;
+    const middle = Offset(.5, .5);
+    var shift = (to - middle) - (from - middle) * grown;
+    // The image is flipped after it is rotated, so undo them in that order.
+    shift = Offset(
+      doc.flipX ? -shift.dx : shift.dx,
+      doc.flipY ? -shift.dy : shift.dy,
+    );
+    for (var i = 0; i < (4 - doc.rotation % 4) % 4; i++) {
+      shift = Offset(-shift.dy, shift.dx);
+    }
+    final moved = baseImageOffset * grown + shift;
+    doc.imageScale = scale;
+    doc.imageOffset = Offset(
+      moved.dx.clamp(-1.0, 1.0),
+      moved.dy.clamp(-1.0, 1.0),
+    );
+  }
 
   Offset point(Offset local, Size size) {
     final side = math.min(size.width, size.height) * .90;
@@ -894,7 +948,7 @@ class _ImageEditorState extends State<ImageEditor>
               child: LayoutBuilder(
                 builder: (context, bounds) {
                   final size = bounds.biggest;
-                  return GestureDetector(
+                  final gestures = GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onDoubleTap: () => setState(() {
                       zoom = 1;
@@ -904,6 +958,15 @@ class _ImageEditorState extends State<ImageEditor>
                       baseZoom = zoom;
                       basePan = pan;
                       startFocal = details.localFocalPoint;
+                      if (resizesImage &&
+                          (tool == EditorTool.move ||
+                              details.pointerCount > 1)) {
+                        if (!gestureSaved) checkpoint();
+                        gestureSaved = true;
+                        baseImageScale = doc.imageScale;
+                        baseImageOffset = doc.imageOffset;
+                        startPoint = point(startFocal, size);
+                      }
                       if (details.pointerCount > 1) {
                         setState(() {
                           loupeCanvasPoint = null;
@@ -955,7 +1018,6 @@ class _ImageEditorState extends State<ImageEditor>
                             cropCorner = i;
                           }
                         }
-                        checkpoint();
                       }
                       if (tool == EditorTool.freehand) {
                         lassoDraft = [startPoint];
@@ -1053,8 +1115,23 @@ class _ImageEditorState extends State<ImageEditor>
                               (((degrees + 180) % 360 + 360) % 360) - 180;
                           return;
                         }
-                        if (details.pointerCount > 1 ||
-                            tool == EditorTool.move) {
+                        // A finger left over from a pinch moves nothing.
+                        if (resizesImage &&
+                            pinched &&
+                            details.pointerCount == 1) {
+                          return;
+                        }
+                        if (tool == EditorTool.move ||
+                            resizesImage && details.pointerCount > 1) {
+                          pinchImage(
+                            startPoint,
+                            point(details.localFocalPoint, size),
+                            details.pointerCount > 1 ? details.scale : 1,
+                          );
+                          updatePreview();
+                          return;
+                        }
+                        if (details.pointerCount > 1) {
                           zoom = (baseZoom * details.scale).clamp(1, 6);
                           pan = basePan + details.localFocalPoint - startFocal;
                           loupeCanvasPoint = null;
@@ -1191,6 +1268,12 @@ class _ImageEditorState extends State<ImageEditor>
                             : null,
                       ),
                     ),
+                  );
+                  return Listener(
+                    onPointerDown: (_) => pointerDown(),
+                    onPointerUp: (_) => pointers--,
+                    onPointerCancel: (_) => pointers--,
+                    child: gestures,
                   );
                 },
               ),

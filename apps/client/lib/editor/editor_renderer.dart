@@ -147,6 +147,9 @@ Future<ui.Image> renderEditorFrame(
   }
 }
 
+// The server refuses bigger image uploads.
+const _maxUploadBytes = 10 * 1024 * 1024;
+
 Future<EditedMedia> renderEditedMedia(
   Uint8List bytes,
   String name,
@@ -155,6 +158,7 @@ Future<EditedMedia> renderEditedMedia(
   bool tray = false,
   void Function(double)? progress,
   bool Function()? cancelled,
+  int maxBytes = _maxUploadBytes,
 }) async {
   final doc = recipe.document;
   if (!doc.transformed && !tray) {
@@ -165,8 +169,7 @@ Future<EditedMedia> renderEditedMedia(
       recipe: recipe.copy(),
     );
   }
-  final codec = await editorCodec(bytes);
-  double? bakedDuration;
+  var codec = await editorCodec(bytes);
   try {
     if (!animated || tray) {
       final frame = await codec.getNextFrame();
@@ -206,48 +209,71 @@ Future<EditedMedia> renderEditedMedia(
             .toDouble();
     final end = recipe.trimEnd.clamp(start + .01, timing.seconds);
     final samples = timing.sample(start, end, (recipe.fps ?? 15).round());
-    final encoder = image.GifEncoder();
-    ui.Image? current;
-    var currentIndex = -1;
-    try {
-      for (var i = 0; i < samples.length; i++) {
-        if (cancelled?.call() == true) throw StateError('Edit cancelled');
-        final sample = samples[i];
-        while (currentIndex < sample.index) {
-          current?.dispose();
-          current = (await codec.getNextFrame()).image;
-          currentIndex++;
+    // Filmed clips can outgrow the upload limit as GIF, so shrink until they fit.
+    var side = 512;
+    while (true) {
+      // Dithering noise makes the sticker much harder to compress.
+      final encoder = image.GifEncoder(dither: image.DitherKernel.none);
+      ui.Image? current;
+      var currentIndex = -1;
+      try {
+        for (var i = 0; i < samples.length; i++) {
+          if (cancelled?.call() == true) throw StateError('Edit cancelled');
+          final sample = samples[i];
+          while (currentIndex < sample.index) {
+            current?.dispose();
+            current = (await codec.getNextFrame()).image;
+            currentIndex++;
+          }
+          final rendered = await renderEditorFrame(current!, doc);
+          try {
+            final raw = await rendered.toByteData(
+              format: ui.ImageByteFormat.rawStraightRgba,
+            );
+            var frame = image.Image.fromBytes(
+              width: 512,
+              height: 512,
+              bytes: raw!.buffer,
+              bytesOffset: raw.offsetInBytes,
+              numChannels: 4,
+            );
+            if (side < 512) {
+              frame = image.copyResize(
+                frame,
+                width: side,
+                height: side,
+                interpolation: image.Interpolation.average,
+              );
+            }
+            encoder.addFrame(frame, duration: sample.centiseconds);
+          } finally {
+            rendered.dispose();
+          }
+          progress?.call((i + 1) / samples.length);
+          await Future<void>.delayed(Duration.zero);
         }
-        final rendered = await renderEditorFrame(current!, doc);
-        try {
-          final raw = await rendered.toByteData(
-            format: ui.ImageByteFormat.rawStraightRgba,
-          );
-          final frame = image.Image.fromBytes(
-            width: 512,
-            height: 512,
-            bytes: raw!.buffer,
-            bytesOffset: raw.offsetInBytes,
-            numChannels: 4,
-          );
-          encoder.addFrame(frame, duration: sample.centiseconds);
-        } finally {
-          rendered.dispose();
-        }
-        progress?.call((i + 1) / samples.length);
-        await Future<void>.delayed(Duration.zero);
+      } finally {
+        current?.dispose();
       }
-    } finally {
-      current?.dispose();
+      final gif = encoder.finish()!;
+      if (gif.length > maxBytes && side > 128) {
+        side = math.max(
+          128,
+          (side * math.sqrt(maxBytes * .9 / gif.length)).floor(),
+        );
+        codec.dispose();
+        codec = await editorCodec(bytes);
+        continue;
+      }
+      final baked =
+          samples.fold<int>(0, (sum, frame) => sum + frame.centiseconds) / 100;
+      return EditedMedia(
+        gif,
+        'edited-animation.gif',
+        recipe.options(animated: true, bakedDuration: baked),
+        recipe: recipe.copy(),
+      );
     }
-    bakedDuration =
-        samples.fold<int>(0, (sum, frame) => sum + frame.centiseconds) / 100;
-    return EditedMedia(
-      encoder.finish()!,
-      'edited-animation.gif',
-      recipe.options(animated: true, bakedDuration: bakedDuration),
-      recipe: recipe.copy(),
-    );
   } finally {
     codec.dispose();
   }

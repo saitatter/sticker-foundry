@@ -586,6 +586,33 @@ void main() {
     },
   );
 
+  test('an animation too big to upload is exported smaller', () async {
+    var seed = 1;
+    img.Image noise() {
+      final frame = img.Image(width: 64, height: 64, numChannels: 4);
+      for (final pixel in frame) {
+        seed = (seed * 75 + 74) % 65537;
+        pixel.setRgba(seed % 256, seed ~/ 256 % 256, 128, 255);
+      }
+      return frame..frameDuration = 100;
+    }
+
+    final animation = noise()..addFrame(noise());
+    const limit = 150 * 1024;
+    final output = await renderEditedMedia(
+      Uint8List.fromList(img.encodeGif(animation)),
+      'clip.gif',
+      EditorRecipe(document: EditDocument()..rotation = 1),
+      animated: true,
+      maxBytes: limit,
+    );
+    final result = img.decodeGif(output.bytes)!;
+    expect(output.bytes.length, lessThanOrEqualTo(limit));
+    expect(result.width, lessThan(512));
+    expect(result.numFrames, greaterThan(1));
+    expect(output.options['animatedTrimEnd'], .2);
+  });
+
   testWidgets('text follows the fingers without jumping or a dead zone', (
     tester,
   ) async {
@@ -658,6 +685,81 @@ void main() {
     await right.up();
     await tester.pumpAndSettle();
   });
+
+  for (final tool in const ['Move / zoom', 'Crop', 'Adjust']) {
+    testWidgets('a pinch in the $tool tool resizes the image under it', (
+      tester,
+    ) async {
+      final bytes = Uint8List.fromList(
+        img.encodePng(img.Image(width: 32, height: 32, numChannels: 4)),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => editMedia(context, bytes, 'photo.png'),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      for (
+        var i = 0;
+        i < 40 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip(tool));
+      await tester.tap(find.byTooltip(tool));
+      await tester.pumpAndSettle();
+
+      final canvas = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is ViewportPainter,
+      );
+      EditDocument doc() =>
+          (tester.widget<CustomPaint>(canvas).painter! as ViewportPainter).doc;
+      final center = tester.getCenter(canvas);
+
+      // Spread two fingers around a point right of the middle.
+      final left = await tester.startGesture(center + const Offset(20, 0));
+      final right = await tester.startGesture(center + const Offset(100, 0));
+      // Small first steps start the gesture before the real spread.
+      await left.moveBy(const Offset(-30, 0));
+      await right.moveBy(const Offset(30, 0));
+      await left.moveBy(const Offset(-40, 0));
+      await right.moveBy(const Offset(40, 0));
+      await tester.pump();
+      expect(doc().imageScale, greaterThan(1));
+      expect(doc().imageOffset.dx, lessThan(0));
+      expect(doc().imageOffset.dy, closeTo(0, .001));
+      final scale = doc().imageScale, offset = doc().imageOffset;
+
+      // Putting a finger back to pinch again keeps what is already there.
+      await left.up();
+      final again = await tester.startGesture(center - const Offset(40, 0));
+      await tester.pump();
+      expect(doc().imageScale, scale);
+      await again.up();
+
+      // The finger that stays down afterwards moves nothing.
+      await right.moveBy(const Offset(-60, 40));
+      await right.moveBy(const Offset(-20, 20));
+      await tester.pump();
+      expect(doc().imageScale, scale);
+      expect(doc().imageOffset, offset);
+      expect(doc().crop, const Rect.fromLTWH(0, 0, 1, 1));
+      await right.up();
+      await tester.pumpAndSettle();
+    });
+  }
 
   for (final (length, fps) in const [(2000, 30), (4000, 15)]) {
     testWidgets('a $length ms clip starts at $fps FPS', (tester) async {

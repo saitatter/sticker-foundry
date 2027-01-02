@@ -88,7 +88,7 @@ extension _EditorPanel on _ImageEditorState {
             ),
           ],
         ),
-        const Text('Pinch to zoom, drag to pan. Double-tap to reset the view.'),
+        const Text('Pinch to resize the image, drag to move it.'),
       ],
       if (widget.allowBatch)
         CheckboxListTile(
@@ -100,7 +100,8 @@ extension _EditorPanel on _ImageEditorState {
         ),
       if (tool == EditorTool.crop) ...[
         const Text(
-          'Drag a corner to crop, or drag inside the frame to move it.',
+          'Drag a corner to crop, drag inside the frame to move it, or '
+          'pinch to resize the image.',
         ),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
