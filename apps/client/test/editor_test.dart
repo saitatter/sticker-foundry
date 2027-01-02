@@ -586,6 +586,33 @@ void main() {
     },
   );
 
+  test('an animation too big to upload is exported smaller', () async {
+    var seed = 1;
+    img.Image noise() {
+      final frame = img.Image(width: 64, height: 64, numChannels: 4);
+      for (final pixel in frame) {
+        seed = (seed * 75 + 74) % 65537;
+        pixel.setRgba(seed % 256, seed ~/ 256 % 256, 128, 255);
+      }
+      return frame..frameDuration = 100;
+    }
+
+    final animation = noise()..addFrame(noise());
+    const limit = 150 * 1024;
+    final output = await renderEditedMedia(
+      Uint8List.fromList(img.encodeGif(animation)),
+      'clip.gif',
+      EditorRecipe(document: EditDocument()..rotation = 1),
+      animated: true,
+      maxBytes: limit,
+    );
+    final result = img.decodeGif(output.bytes)!;
+    expect(output.bytes.length, lessThanOrEqualTo(limit));
+    expect(result.width, lessThan(512));
+    expect(result.numFrames, greaterThan(1));
+    expect(output.options['animatedTrimEnd'], .2);
+  });
+
   testWidgets('text follows the fingers without jumping or a dead zone', (
     tester,
   ) async {
