@@ -686,71 +686,73 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('a pinch in the crop tool resizes the image under it', (
-    tester,
-  ) async {
-    final bytes = Uint8List.fromList(
-      img.encodePng(img.Image(width: 32, height: 32, numChannels: 4)),
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => editMedia(context, bytes, 'photo.png'),
-            child: const Text('Open'),
+  for (final tool in const ['Move / zoom', 'Crop']) {
+    testWidgets('a pinch in the $tool tool resizes the image under it', (
+      tester,
+    ) async {
+      final bytes = Uint8List.fromList(
+        img.encodePng(img.Image(width: 32, height: 32, numChannels: 4)),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => editMedia(context, bytes, 'photo.png'),
+              child: const Text('Open'),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Open'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    for (
-      var i = 0;
-      i < 40 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
-      i++
-    ) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 25)),
       );
+      await tester.tap(find.text('Open'));
       await tester.pump();
-    }
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Crop'));
-    await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      for (
+        var i = 0;
+        i < 40 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(tool));
+      await tester.pumpAndSettle();
 
-    final canvas = find.byWidgetPredicate(
-      (w) => w is CustomPaint && w.painter is ViewportPainter,
-    );
-    EditDocument doc() =>
-        (tester.widget<CustomPaint>(canvas).painter! as ViewportPainter).doc;
-    final center = tester.getCenter(canvas);
+      final canvas = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is ViewportPainter,
+      );
+      EditDocument doc() =>
+          (tester.widget<CustomPaint>(canvas).painter! as ViewportPainter).doc;
+      final center = tester.getCenter(canvas);
 
-    // Spread two fingers around a point right of the middle.
-    final left = await tester.startGesture(center + const Offset(20, 0));
-    final right = await tester.startGesture(center + const Offset(100, 0));
-    // Small first steps start the gesture before the real spread.
-    await left.moveBy(const Offset(-30, 0));
-    await right.moveBy(const Offset(30, 0));
-    await left.moveBy(const Offset(-40, 0));
-    await right.moveBy(const Offset(40, 0));
-    await tester.pump();
-    expect(doc().imageScale, greaterThan(1));
-    expect(doc().imageOffset.dx, lessThan(0));
-    expect(doc().imageOffset.dy, closeTo(0, .001));
-    final scale = doc().imageScale, offset = doc().imageOffset;
+      // Spread two fingers around a point right of the middle.
+      final left = await tester.startGesture(center + const Offset(20, 0));
+      final right = await tester.startGesture(center + const Offset(100, 0));
+      // Small first steps start the gesture before the real spread.
+      await left.moveBy(const Offset(-30, 0));
+      await right.moveBy(const Offset(30, 0));
+      await left.moveBy(const Offset(-40, 0));
+      await right.moveBy(const Offset(40, 0));
+      await tester.pump();
+      expect(doc().imageScale, greaterThan(1));
+      expect(doc().imageOffset.dx, lessThan(0));
+      expect(doc().imageOffset.dy, closeTo(0, .001));
+      final scale = doc().imageScale, offset = doc().imageOffset;
 
-    // The finger that stays down afterwards moves nothing.
-    await left.up();
-    await right.moveBy(const Offset(-60, 40));
-    await right.moveBy(const Offset(-20, 20));
-    await tester.pump();
-    expect(doc().imageScale, scale);
-    expect(doc().imageOffset, offset);
-    expect(doc().crop, const Rect.fromLTWH(0, 0, 1, 1));
-    await right.up();
-    await tester.pumpAndSettle();
-  });
+      // The finger that stays down afterwards moves nothing.
+      await left.up();
+      await right.moveBy(const Offset(-60, 40));
+      await right.moveBy(const Offset(-20, 20));
+      await tester.pump();
+      expect(doc().imageScale, scale);
+      expect(doc().imageOffset, offset);
+      expect(doc().crop, const Rect.fromLTWH(0, 0, 1, 1));
+      await right.up();
+      await tester.pumpAndSettle();
+    });
+  }
 
   for (final (length, fps) in const [(2000, 30), (4000, 15)]) {
     testWidgets('a $length ms clip starts at $fps FPS', (tester) async {

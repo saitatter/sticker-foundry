@@ -88,7 +88,7 @@ extension _EditorPanel on _ImageEditorState {
             ),
           ],
         ),
-        const Text('Pinch to zoom, drag to pan. Double-tap to reset the view.'),
+        const Text('Pinch to resize the image, drag to move it.'),
       ],
       if (widget.allowBatch)
         CheckboxListTile(
