@@ -112,7 +112,7 @@ class _ImageEditorState extends State<ImageEditor>
       startFocal = Offset.zero,
       startPoint = Offset.zero;
   Rect startCrop = const Rect.fromLTWH(0, 0, 1, 1);
-  // A pinch in the move or crop tool resizes the image itself.
+  // A pinch resizes the image itself, except where fingers paint or hold a layer.
   int pointers = 0;
   bool pinched = false, gestureSaved = false;
   Rect pinchCrop = const Rect.fromLTWH(0, 0, 1, 1);
@@ -375,7 +375,14 @@ class _ImageEditorState extends State<ImageEditor>
     child: child,
   );
 
-  bool get resizesImage => tool == EditorTool.move || tool == EditorTool.crop;
+  bool get resizesImage => !const [
+    EditorTool.freehand,
+    EditorTool.text,
+    EditorTool.draw,
+    EditorTool.decorate,
+    EditorTool.erase,
+    EditorTool.restore,
+  ].contains(tool);
 
   void pointerDown() {
     if (++pointers == 1) {
@@ -383,7 +390,7 @@ class _ImageEditorState extends State<ImageEditor>
       pinchCrop = doc.crop;
       pinchScale = doc.imageScale;
       pinchOffset = doc.imageOffset;
-    } else if (resizesImage) {
+    } else if (resizesImage && pointers == 2 && !pinched) {
       // The first finger may have nudged things before the second landed.
       setState(() {
         pinched = true;
@@ -951,7 +958,9 @@ class _ImageEditorState extends State<ImageEditor>
                       baseZoom = zoom;
                       basePan = pan;
                       startFocal = details.localFocalPoint;
-                      if (resizesImage) {
+                      if (resizesImage &&
+                          (tool == EditorTool.move ||
+                              details.pointerCount > 1)) {
                         if (!gestureSaved) checkpoint();
                         gestureSaved = true;
                         baseImageScale = doc.imageScale;
@@ -1113,8 +1122,7 @@ class _ImageEditorState extends State<ImageEditor>
                           return;
                         }
                         if (tool == EditorTool.move ||
-                            tool == EditorTool.crop &&
-                                details.pointerCount > 1) {
+                            resizesImage && details.pointerCount > 1) {
                           pinchImage(
                             startPoint,
                             point(details.localFocalPoint, size),

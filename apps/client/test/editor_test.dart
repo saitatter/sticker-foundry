@@ -686,7 +686,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  for (final tool in const ['Move / zoom', 'Crop']) {
+  for (final tool in const ['Move / zoom', 'Crop', 'Adjust']) {
     testWidgets('a pinch in the $tool tool resizes the image under it', (
       tester,
     ) async {
@@ -717,6 +717,7 @@ void main() {
         await tester.pump();
       }
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip(tool));
       await tester.tap(find.byTooltip(tool));
       await tester.pumpAndSettle();
 
@@ -741,8 +742,14 @@ void main() {
       expect(doc().imageOffset.dy, closeTo(0, .001));
       final scale = doc().imageScale, offset = doc().imageOffset;
 
-      // The finger that stays down afterwards moves nothing.
+      // Putting a finger back to pinch again keeps what is already there.
       await left.up();
+      final again = await tester.startGesture(center - const Offset(40, 0));
+      await tester.pump();
+      expect(doc().imageScale, scale);
+      await again.up();
+
+      // The finger that stays down afterwards moves nothing.
       await right.moveBy(const Offset(-60, 40));
       await right.moveBy(const Offset(-20, 20));
       await tester.pump();
